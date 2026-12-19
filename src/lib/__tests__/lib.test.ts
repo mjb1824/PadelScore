@@ -106,10 +106,11 @@ describe('ranking points', () => {
   it('lopsided win barely counts, min 2', () => { expect(winPoints(2.5, 0.9)).toBeCloseTo(2.5); expect(winPoints(2, 0.95)).toBe(2); });
   it('losses', () => { expect(lossPoints(true)).toBe(3); expect(lossPoints(false)).toBe(0); });
   it('guest half, friendly zero', () => { expect(matchPoints(25, {guest:true})).toBe(12.5); expect(matchPoints(25, {friendly:true})).toBe(0); });
-  it('best 8 plus capped play bonus', () => {
+  it('best 4 plus capped play bonus', () => {
     const pts = [25, 20, 3, 0, 18, 10, 2, 15, 22, 0, 3, 5];
-    expect(rankingScore(pts)).toBe(25+22+20+18+15+10+5+3 + 10);
+    expect(rankingScore(pts)).toBe(25+22+20+18 + 10);
     expect(rankingScore([10, 0])).toBe(12);
+    expect(rankingScore([5, 5, 5, 5, 30])).toBe(30+5+5+5 + 5); // a 5th match only adds its play point
   });
 });
 

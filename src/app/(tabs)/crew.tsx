@@ -94,7 +94,7 @@ export default function Crew() {
 
           <SectionTitle title={`${crew.month} ranking`} />
           <Muted style={{ paddingHorizontal: space.screen, fontSize: 12, marginBottom: 8 }}>
-            Win = opponents' level × 10, more the less likely the win. Your best 8 matches count, plus 1 point per match played (max 10). A match counts when 3 of the 4 are in the crew. {crew.daysLeft} days left.
+            Win = opponents' level × 10, more the less likely the win. Your best 4 matches count, plus 1 point per match played (max 10). A match counts when 3 of the 4 are in the crew. {crew.daysLeft} days left.
           </Muted>
           {crew.ranking.map((r, i) => {
             const me = r.id === meId;

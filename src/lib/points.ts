@@ -11,11 +11,15 @@ export function matchPoints(base: number, opts: { friendly?: boolean; guest?: bo
   if (opts.friendly) return 0;
   return Math.round((opts.guest ? base / 2 : base) * 10) / 10;
 }
-/** Ranking score: best 8 match points of the month + 1 per match played, capped at 10. */
+/** Matches that count towards the monthly ranking (Marco, 19 Dec: 4, down from 8). */
+export const BEST_OF = 4;
+/** Attendance bonus: 1 point per match played in the month, up to this many. */
+export const PLAY_BONUS_MAX = 10;
+/** Ranking score: best 4 match points of the month + 1 per match played, capped at 10. */
 export function rankingScore(matchPointsThisMonth: number[]): number {
-  const best = [...matchPointsThisMonth].sort((x, y) => y - x).slice(0, 8);
+  const best = [...matchPointsThisMonth].sort((x, y) => y - x).slice(0, BEST_OF);
   const sum = best.reduce((s, p) => s + p, 0);
-  return Math.round((sum + Math.min(10, matchPointsThisMonth.length)) * 10) / 10;
+  return Math.round((sum + Math.min(PLAY_BONUS_MAX, matchPointsThisMonth.length)) * 10) / 10;
 }
 
 export type RankingRow = { playerId: string; score: number; matches: number };
