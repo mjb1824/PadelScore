@@ -50,6 +50,11 @@ export type MatchView = {
   /** Pending only: my level once confirmed, from the current levels. */
   preview?: { before: number; after: number } | null;
   weight?: number | null;
+  myTeam?: 1 | 2;
+  shareCode?: string;
+  disputedAt?: string | null;
+  /** Disputed only: each team's score, read from my side. */
+  versions?: { mine: SetScore[] | null; theirs: SetScore[] | null; theirName: string } | null;
 };
 
 export type RankRow = { id: string; name: string; initials: string; level: number; points: number; matches: number; move?: number };

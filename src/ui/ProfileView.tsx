@@ -29,10 +29,12 @@ export function ProfileView({ p, chart, own, demo, onFollow, onSignOut }: {
           <View key={String(l)} style={{ flex: 1, alignItems: 'center' }}><Display>{String(v ?? 0)}</Display><Muted style={{ fontSize: 12 }}>{l}</Muted></View>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', gap: 10, marginHorizontal: space.screen, marginTop: 14 }}>
-        {own ? <><Button title="Edit profile" kind="secondary" style={{ flex: 1 }} /><Button title="My QR" kind="secondary" style={{ flex: 1 }} /></>
-             : <><Button title={p.iFollow ? 'Following' : 'Follow'} kind={p.iFollow ? 'secondary' : 'primary'} style={{ flex: 1 }} onPress={onFollow} />{demo && <Button title="Message" kind="secondary" style={{ flex: 1 }} />}</>}
-      </View>
+      {/* Edit profile, My QR and Message come back once they work. */}
+      {!own && (
+        <View style={{ flexDirection: 'row', gap: 10, marginHorizontal: space.screen, marginTop: 14 }}>
+          <Button title={p.iFollow ? 'Following' : 'Follow'} kind={p.iFollow ? 'secondary' : 'primary'} style={{ flex: 1 }} onPress={onFollow} />
+        </View>
+      )}
 
       <View style={{ marginHorizontal: space.screen, marginTop: 18, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(212,255,58,0.45)' }}>
         <Label>Level</Label>

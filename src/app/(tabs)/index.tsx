@@ -5,17 +5,67 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as live from '@/data/live';
 import { MatchView, teamLabel } from '@/data/models';
 import { SAMPLE_ME, sampleChart, sampleCrews, sampleMatches, sampleProfile } from '@/data/sampleViews';
+import { confirmMessage, openWhatsApp } from '@/data/links';
 import { useLoad } from '@/data/useLoad';
+import { disputeStage } from '@/lib/dispute';
+import { SetScore, setsText } from '@/lib/score';
+import { setHomeDot } from '@/lib/session';
 import { LEVELS, levelName, reliability } from '@/lib/levels';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Avatar, Button, Card, delta, Hairline, Label, Muted, SectionTitle, Txt } from '@/ui/kit';
 import { LevelChart } from '@/ui/LevelChart';
 import { ScoreLines } from '@/ui/ScoreLines';
 
+/** Both scores side by side, and what happens next. Nothing counts until the teams agree. */
+function DisputeBlock({ m, now, busy, onAgree, onFix }: { m: MatchView; now: Date; busy: boolean; onAgree: () => void; onFix: () => void }) {
+  const v = m.versions;
+  const stage = m.disputedAt ? disputeStage(m.disputedAt, now) : null;
+  if (!v?.theirs) {
+    // A match put on hold before scores could be corrected: either team can now say what it was.
+    return (
+      <>
+        <Muted style={{ marginTop: 10 }}>On hold: someone said the score is wrong. Enter the right score so the match can count.</Muted>
+        <Button title="Enter the right score" kind="secondary" style={{ marginTop: 12 }} onPress={onFix} />
+      </>
+    );
+  }
+  const line = (label: string, sets: SetScore[] | null) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
+      <Muted>{label}</Muted><Txt style={{ fontFamily: fonts.bodyBold }}>{sets ? setsText(sets) : '–'}</Txt>
+    </View>
+  );
+  return (
+    <>
+      <Txt style={{ marginTop: 10, color: colors.loss }}>The scores don't match. Nothing counts until you agree.</Txt>
+      <View style={{ marginTop: 6 }}>
+        {line('Your team', v.mine)}
+        <Hairline />
+        {line(v.theirName, v.theirs)}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+        <Button title={busy ? '…' : 'Theirs is right'} disabled={busy} style={{ flex: 1 }} onPress={onAgree} />
+        <Button title="Fix ours" kind="secondary" disabled={busy} style={{ flex: 1 }} onPress={onFix} />
+      </View>
+      {stage && (
+        <Muted style={{ fontSize: 12, marginTop: 10 }}>
+          {stage.adminCanPick ? 'Your crew admin can now pick the right score.'
+            : `${stage.reminders > 0 ? 'Reminder: still not agreed. ' : ''}If you can't agree, your crew admin picks the score in ${stage.hoursToAdmin} h.`}
+        </Muted>
+      )}
+      {m.shareCode && (
+        <Pressable onPress={() => openWhatsApp(confirmMessage(m))} hitSlop={8} style={{ marginTop: 8 }}>
+          <Txt style={{ color: colors.cyan, fontSize: 13 }}>Message them on WhatsApp</Txt>
+        </Pressable>
+      )}
+    </>
+  );
+}
+
 async function loadHome() {
   await live.settleMine(); // processes any match whose 24 h have passed
   const id = await live.myId();
   const [me, chart, matches, crews] = await Promise.all([live.loadProfile(id), live.loadChart(id), live.loadMyMatches(5), live.loadCrews()]);
+  setHomeDot(matches.pending.filter((m) => m.waitingForMe || m.status === 'disputed').length);
   return { me: me!, chart, ...matches, crews };
 }
 const sampleHome = () => ({ me: sampleProfile(SAMPLE_ME), chart: sampleChart(), ...sampleMatches(), crews: sampleCrews() });
@@ -45,16 +95,18 @@ export default function Home() {
   const above = myRank > 0 ? crew!.ranking[myRank - 1] : undefined;
   const waiting = crew && myRank < 0 ? crew.notYet.find((r) => r.id === meId) : undefined;
 
-  const act = async (m: MatchView, what: 'confirm' | 'dispute') => {
+  const act = async (m: MatchView, what: 'confirm' | 'agree') => {
     setActionErr(null);
-    if (demo) return what === 'confirm' ? router.push('/result') : undefined;
+    if (demo) return router.push('/result');
     setBusy(m.id);
     try {
-      if (what === 'confirm') { await live.confirmMatch(m.id); router.push({ pathname: '/result', params: { id: m.id } }); }
-      else await live.disputeMatch(m.id);
+      if (what === 'confirm') await live.confirmMatch(m.id); else await live.agreeScore(m.id);
+      router.push({ pathname: '/result', params: { id: m.id } });
       await reload();
     } catch (e) { setActionErr((e as Error).message); } finally { setBusy(null); }
   };
+  const fixScore = (m: MatchView) => (demo ? undefined : router.push({ pathname: '/score', params: { fix: m.id } }));
+  const now = new Date();
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: 40 }}>
@@ -103,7 +155,7 @@ export default function Home() {
         <Button title="+ Enter a score" onPress={() => router.push('/score')} style={{ height: 52 }} />
       </View>
 
-      {pending.length > 0 && <SectionTitle title={pending.some((m) => m.waitingForMe) ? 'Waiting for you' : 'Waiting to be confirmed'} />}
+      {pending.length > 0 && <SectionTitle title={pending.some((m) => m.waitingForMe || m.status === 'disputed') ? 'Waiting for you' : 'Waiting to be confirmed'} />}
       {actionErr && <Txt style={{ color: colors.loss, paddingHorizontal: space.screen, marginBottom: 8 }}>{actionErr}</Txt>}
       {pending.map((m) => (
         <Card key={m.id} style={{ marginBottom: 10 }}>
@@ -113,7 +165,7 @@ export default function Home() {
           </View>
           <View style={{ marginTop: 10 }}><ScoreLines top={teamLabel(m.us, meId)} bottom={teamLabel(m.them, meId)} sets={m.sets} size={18} /></View>
           {m.status === 'disputed' ? (
-            <Muted style={{ marginTop: 10 }}>On hold: someone said the score is wrong. It won't change levels.</Muted>
+            <DisputeBlock m={m} now={now} busy={busy === m.id} onAgree={() => act(m, 'agree')} onFix={() => fixScore(m)} />
           ) : (
             <>
               {m.preview && (
@@ -124,10 +176,13 @@ export default function Home() {
               {m.waitingForMe ? (
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
                   <Button title={busy === m.id ? '…' : 'Confirm'} disabled={busy === m.id} style={{ flex: 1 }} onPress={() => act(m, 'confirm')} />
-                  <Button title="Wrong score" kind="secondary" disabled={busy === m.id} style={{ flex: 1 }} onPress={() => act(m, 'dispute')} />
+                  <Button title="Wrong score" kind="secondary" disabled={busy === m.id} style={{ flex: 1 }} onPress={() => fixScore(m)} />
                 </View>
               ) : (
-                <Muted style={{ fontSize: 12, marginTop: 8 }}>Waiting for {m.them.filter((p) => p.id).map((p) => p.short).join(' or ')} to confirm.</Muted>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, gap: 10 }}>
+                  <Muted style={{ fontSize: 12, flex: 1 }}>Waiting for {m.them.filter((p) => p.id).map((p) => p.short).join(' or ')} to confirm.</Muted>
+                  {!demo && m.shareCode && <Pressable onPress={() => openWhatsApp(confirmMessage(m, { reminder: true }))} hitSlop={8}><Txt style={{ color: colors.cyan, fontSize: 13 }}>Nudge on WhatsApp</Txt></Pressable>}
+                </View>
               )}
             </>
           )}

@@ -2,6 +2,7 @@ import { Session } from '@supabase/supabase-js';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 
 // On phones the email link opens padelscore://...#access_token=...&refresh_token=... ; turn it into a session.
@@ -43,3 +44,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return <SessionCtx.Provider value={{ session, ready, hasProfile, demo, setDemo, refreshProfile }}>{children}</SessionCtx.Provider>;
 }
 export const useSession = () => useContext(SessionCtx);
+
+// The dot on the Home tab: how many matches wait for me (to confirm, or a dispute to settle). Home sets it when it loads.
+let homeDot = 0;
+const dotListeners = new Set<(n: number) => void>();
+export function setHomeDot(n: number) { homeDot = n; dotListeners.forEach((f) => f(n)); }
+export function useHomeDot(): number {
+  const [n, setN] = useState(homeDot);
+  useEffect(() => { dotListeners.add(setN); return () => { dotListeners.delete(setN); }; }, []);
+  return n;
+}
+
+// Where to go after sign-in or first-run setup, e.g. back to the confirm link that brought a new player here.
+const NEXT_KEY = 'padelscore.next';
+export const setNextPath = (path: string | null) => (path ? AsyncStorage.setItem(NEXT_KEY, path) : AsyncStorage.removeItem(NEXT_KEY)).catch(() => {});
+export async function takeNextPath(): Promise<string | null> {
+  const p = await AsyncStorage.getItem(NEXT_KEY).catch(() => null);
+  if (p) await AsyncStorage.removeItem(NEXT_KEY).catch(() => {});
+  return p && p.startsWith('/') ? p : null;
+}

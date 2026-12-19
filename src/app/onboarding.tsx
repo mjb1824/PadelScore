@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { levelName, startingLevel } from '@/lib/levels';
-import { useSession } from '@/lib/session';
+import { takeNextPath, useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Button, Display, Label, Muted, Txt } from '@/ui/kit';
@@ -44,7 +44,9 @@ export default function Onboarding() {
       hand: hand === 0 ? 'right' : 'left', side: ['right', 'left', 'both'][side!],
     });
     if (error) return setErr(error.message);
-    await refreshProfile(); router.replace('/');
+    await refreshProfile();
+    // Came from a confirm link: go back to it to confirm or claim the match.
+    router.replace(((await takeNextPath()) ?? '/') as never);
   };
 
   return (

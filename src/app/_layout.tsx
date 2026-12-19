@@ -34,7 +34,8 @@ function Gate() {
   const { session, ready, hasProfile, demo } = useSession();
   const seg = useSegments()[0] as string | undefined;
   if (!ready || demo) return null;
-  if (!session && seg !== 'sign-in') return <Redirect href="/sign-in" />;
+  // A confirm link (/c/<code>) and the password reset page open before sign-in.
+  if (!session && seg !== 'sign-in' && seg !== 'c' && seg !== 'reset') return <Redirect href="/sign-in" />;
   if (session && hasProfile === false && seg !== 'onboarding') return <Redirect href="/onboarding" />;
   return null;
 }
