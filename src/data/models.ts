@@ -62,7 +62,8 @@ export type CrewView = {
   month: string;
   daysLeft: number;
   members: number;
-  ranking: RankRow[];
+  ranking: RankRow[]; // 3+ matches this month
+  notYet: RankRow[]; // fewer than 3
 };
 
 export const initialsOf = (name: string) =>

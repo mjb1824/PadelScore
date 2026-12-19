@@ -94,8 +94,9 @@ export default function Crew() {
 
           <SectionTitle title={`${crew.month} ranking`} />
           <Muted style={{ paddingHorizontal: space.screen, fontSize: 12, marginBottom: 8 }}>
-            Win = opponents' level × 10, more the less likely the win. Your best 8 matches count, plus 1 point per match played (max 10). A match counts when 3 of the 4 are in the crew. {crew.daysLeft} days left.
+            Win = opponents' level × 10, more the less likely the win. Your best 4 matches count, plus 1 point per match played (max 10). Play 3 matches in the month to be ranked. A match counts when 3 of the 4 are in the crew. {crew.daysLeft} days left.
           </Muted>
+          {crew.ranking.length === 0 && <Muted style={{ paddingHorizontal: space.screen, marginTop: 4 }}>No one has 3 matches yet this month.</Muted>}
           {crew.ranking.map((r, i) => {
             const me = r.id === meId;
             return (
@@ -115,6 +116,23 @@ export default function Crew() {
               </Pressable>
             );
           })}
+
+          {crew.notYet.length > 0 && (
+            <View style={{ paddingHorizontal: space.screen, marginTop: 18 }}>
+              <Label>Not ranked yet</Label>
+              {crew.notYet.map((r) => {
+                const me = r.id === meId;
+                return (
+                  <Pressable key={r.id} onPress={() => (me ? router.push('/profile') : router.push({ pathname: '/player/[id]', params: { id: r.id } }))}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
+                    <Avatar initials={r.initials} color={me ? colors.lime : colors.hairline} />
+                    <Txt style={{ flex: 1, fontFamily: fonts.bodyBold, color: me ? colors.lime : colors.text }}>{me ? 'You' : r.name}</Txt>
+                    <Muted style={{ fontSize: 12 }}>{r.matches} of 3 matches</Muted>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
 
           <View style={{ marginHorizontal: space.screen, marginTop: 24 }}>
             <Hairline />

@@ -68,7 +68,7 @@ export default function Onboarding() {
         <View style={{ marginTop: 24 }}>
           <Label>Your starting level</Label>
           <Txt style={{ fontFamily: fonts.display, fontSize: 48, lineHeight: 54, color: colors.lime }}>{level.toFixed(2)}</Txt>
-          <Muted>{levelName(level)} · New. Your first 5 matches will tune this.</Muted>
+          <Muted>{levelName(level)} · New. Your first 10 matches will tune this.</Muted>
         </View>
       )}
       {err && <Txt style={{ color: colors.loss, marginTop: 12 }}>{err}</Txt>}

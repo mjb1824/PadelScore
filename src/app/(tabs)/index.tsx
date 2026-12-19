@@ -43,6 +43,7 @@ export default function Home() {
   const crew = crews[0];
   const myRank = crew ? crew.ranking.findIndex((r) => r.id === meId) : -1;
   const above = myRank > 0 ? crew!.ranking[myRank - 1] : undefined;
+  const waiting = crew && myRank < 0 ? crew.notYet.find((r) => r.id === meId) : undefined;
 
   const act = async (m: MatchView, what: 'confirm' | 'dispute') => {
     setActionErr(null);
@@ -161,8 +162,9 @@ export default function Home() {
             <View style={{ flexDirection: 'row', paddingVertical: 14 }}>
               {[
                 [myRank >= 0 ? `#${myRank + 1}` : '–', crew.month],
-                [String(myRank >= 0 ? crew.ranking[myRank]!.points : 0), 'points'],
-                above ? [String(Math.round((above.points - crew.ranking[myRank]!.points) * 10) / 10), `behind ${above.name.split(' ')[0]} (#${myRank})`] : [myRank === 0 ? 'Top' : '–', myRank === 0 ? 'of the crew' : ''],
+                [String(myRank >= 0 ? crew.ranking[myRank]!.points : waiting?.points ?? 0), 'points'],
+                waiting ? [String(3 - waiting.matches), `more match${3 - waiting.matches === 1 ? '' : 'es'} to be ranked`]
+                  : above ? [String(Math.round((above.points - crew.ranking[myRank]!.points) * 10) / 10), `behind ${above.name.split(' ')[0]} (#${myRank})`] : [myRank === 0 ? 'Top' : '–', myRank === 0 ? 'of the crew' : ''],
               ].map(([v, l], i) => (
                 <View key={i} style={{ flex: 1 }}>
                   <Txt style={{ fontFamily: fonts.display, fontSize: 20, color: i === 2 ? colors.lime : colors.text }}>{v}</Txt>
