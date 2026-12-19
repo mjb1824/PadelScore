@@ -29,10 +29,12 @@ export function ProfileView({ p, chart, own, demo, onFollow, onSignOut }: {
           <View key={String(l)} style={{ flex: 1, alignItems: 'center' }}><Display>{String(v ?? 0)}</Display><Muted style={{ fontSize: 12 }}>{l}</Muted></View>
         ))}
       </View>
-      {/* Edit profile, My QR and Message come back once they work. */}
+      {/* Edit profile and My QR on your own profile come back once they work. */}
       {!own && (
         <View style={{ flexDirection: 'row', gap: 10, marginHorizontal: space.screen, marginTop: 14 }}>
           <Button title={p.iFollow ? 'Following' : 'Follow'} kind={p.iFollow ? 'secondary' : 'primary'} style={{ flex: 1 }} onPress={onFollow} />
+          {/* Kept on other players' profiles (Marco, 19 Dec); shows in sample data until messaging is built. */}
+          {demo && <Button title="Message" kind="secondary" style={{ flex: 1 }} />}
         </View>
       )}
 
