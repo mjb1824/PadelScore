@@ -4,7 +4,8 @@
 // Body: { match_id?: string }. With a match id, settles that match if it's ready; without one, settles every
 // pending match of the signed-in player that is ready (this is how the 24 h rule runs: whenever a player opens Home).
 //
-// Deploy from the repo root: npx supabase functions deploy settle-match --use-api --project-ref xxwpmjxsdbdhszzvpxpd
+// Deploy from the repo root: npx supabase functions deploy settle-match --use-api --no-verify-jwt --project-ref xxwpmjxsdbdhszzvpxpd
+// (it checks the caller itself). Or bundle to one file with `npm run bundle:settle` and paste it into the dashboard editor.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { crewsForMatch, settleMatch, settleState, type SettleSlot, type SlotNo } from '../../../src/lib/settle.ts';
 
@@ -16,7 +17,11 @@ const cors = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 const url = Deno.env.get('SUPABASE_URL')!;
-const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+// The project's secret key (new-style keys), or the legacy service_role key on older projects.
+const secret = (() => {
+  try { return JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default as string | undefined; } catch { return undefined; }
+})() ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const admin = createClient(url, secret, { auth: { persistSession: false } });
 
 type Row = {
   id: string; played_at: string; created_at: string; kind: 'competitive' | 'friendly'; status: string;
