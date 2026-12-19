@@ -1,5 +1,5 @@
--- Padel Score // IL · 0002: live data for Home, Enter score, Crew and Profile.
--- Run once in Supabase after 0001: SQL Editor → New query → paste → Run. Safe to run again.
+-- Padel Score // IL · 0003: live data for Home, Enter score, Crew and Profile.
+-- Run once in Supabase after 0001 and 0002: SQL Editor → New query → paste → Run. Safe to run again.
 --
 -- Matches are logged, confirmed and disputed only through the functions below, so nobody can mark
 -- someone else as having confirmed. Levels and ranking points are written only by the settle-match
@@ -10,11 +10,12 @@ alter table public.matches add column if not exists weight numeric(2,1);
 create index if not exists match_players_player on public.match_players (player_id);
 create index if not exists ranking_points_season on public.ranking_points (crew_id, season);
 
--- Writes go through the functions below, not straight into the tables.
+-- Writes go through the functions below, not straight into the tables (no insert policy and no insert grant).
 drop policy if exists "log a match" on public.matches;
 drop policy if exists "add players to own match" on public.match_players;
 drop policy if exists "add sets to own match" on public.match_sets;
 drop policy if exists "join as self" on public.crew_members;
+revoke insert on public.matches, public.match_players, public.match_sets, public.crew_members from authenticated;
 
 -- Log a match. players: 4 × {slot, player_id} or {slot, guest_name, guest_phone}; sets: [{a, b, stb}].
 -- The logger must be one of the four and counts as their team's confirmation.
@@ -172,3 +173,9 @@ revoke all on function public.player_history(uuid, int) from public, anon;
 revoke all on function public.player_counts(uuid) from public, anon;
 grant execute on function public.log_match(timestamptz, text, text, jsonb, jsonb), public.confirm_match(uuid), public.dispute_match(uuid),
   public.create_crew(text, text), public.join_crew(text), public.player_history(uuid, int), public.player_counts(uuid) to authenticated;
+
+-- The settle-match Edge Function (service role) reads matches and crews and voids a match with an impossible score.
+-- service_role skips row level security but still needs table grants on new Supabase projects.
+grant usage on schema public to service_role;
+grant select on public.players, public.matches, public.match_players, public.match_sets, public.crew_members to service_role;
+grant update (status) on public.matches to service_role;
