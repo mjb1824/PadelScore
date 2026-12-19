@@ -186,12 +186,12 @@ export async function loadCrews(): Promise<CrewView[]> {
       supabase.from('ranking_points').select('player_id, points').eq('crew_id', row.crew_id).eq('season', season),
     ]);
     const ms = (members ?? []) as unknown as { player_id: string; players: { display_name: string; level: number } }[];
-    const ranking: RankRow[] = crewRanking((pts ?? []).map((p) => ({ playerId: p.player_id, points: Number(p.points) })), ms.map((m) => m.player_id))
-      .flatMap((r) => {
+    const { ranked, notYet: waiting } = crewRanking((pts ?? []).map((p) => ({ playerId: p.player_id, points: Number(p.points) })), ms.map((m) => m.player_id));
+    const rows = (list: typeof ranked): RankRow[] => list.flatMap((r) => {
         const m = ms.find((x) => x.player_id === r.playerId);
         return m ? [{ id: r.playerId, name: m.players.display_name, initials: initialsOf(m.players.display_name), level: Number(m.players.level), points: r.score, matches: r.matches }] : [];
       });
-    out.push({ id: row.crews.id, name: row.crews.name, club: row.crews.club, inviteCode: row.crews.invite_code, month, daysLeft, members: ms.length, ranking });
+    out.push({ id: row.crews.id, name: row.crews.name, club: row.crews.club, inviteCode: row.crews.invite_code, month, daysLeft, members: ms.length, ranking: rows(ranked), notYet: rows(waiting) });
   }
   return out;
 }

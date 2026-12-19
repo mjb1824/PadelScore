@@ -22,12 +22,20 @@ export function rankingScore(matchPointsThisMonth: number[]): number {
   return Math.round((sum + Math.min(PLAY_BONUS_MAX, matchPointsThisMonth.length)) * 10) / 10;
 }
 
+/** Matches a player needs in the month to appear in the crew ranking (Marco, 19 Dec). */
+export const MIN_MATCHES_TO_RANK = 3;
+
 export type RankingRow = { playerId: string; score: number; matches: number };
-/** A crew's monthly ranking from its ranking_points rows: highest score first, ties to fewer matches played. */
-export function crewRanking(rows: { playerId: string; points: number }[], members: string[] = []): RankingRow[] {
+/**
+ * A crew's monthly ranking from its ranking_points rows: players with at least 3 matches this month,
+ * highest score first, ties to fewer matches played. Everyone else is listed in notYet, most matches first.
+ */
+export function crewRanking(rows: { playerId: string; points: number }[], members: string[] = []): { ranked: RankingRow[]; notYet: RankingRow[] } {
   const by = new Map<string, number[]>(members.map((m) => [m, []]));
   for (const r of rows) by.set(r.playerId, [...(by.get(r.playerId) ?? []), r.points]);
-  return [...by.entries()]
-    .map(([playerId, pts]) => ({ playerId, score: rankingScore(pts), matches: pts.length }))
-    .sort((x, y) => y.score - x.score || x.matches - y.matches);
+  const all = [...by.entries()].map(([playerId, pts]) => ({ playerId, score: rankingScore(pts), matches: pts.length }));
+  return {
+    ranked: all.filter((r) => r.matches >= MIN_MATCHES_TO_RANK).sort((x, y) => y.score - x.score || x.matches - y.matches),
+    notYet: all.filter((r) => r.matches < MIN_MATCHES_TO_RANK).sort((x, y) => y.matches - x.matches || y.score - x.score),
+  };
 }

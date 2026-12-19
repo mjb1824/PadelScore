@@ -70,8 +70,14 @@ describe('crew ranking', () => {
   it('counts for a crew when 3 of 4 are members', () => {
     expect(crewsForMatch(['a', 'b', 'c', null], { x: ['a', 'b', 'c'], y: ['a', 'b'] })).toEqual(['x']);
   });
-  it('orders by score, then fewer matches; members with no matches show at 0', () => {
-    const r = crewRanking([{ playerId: 'a', points: 10 }, { playerId: 'b', points: 9 }, { playerId: 'c', points: 5 }, { playerId: 'c', points: 3 }], ['a', 'b', 'c', 'd']);
-    expect(r.map((x) => [x.playerId, x.score])).toEqual([['a', 11], ['b', 10], ['c', 10], ['d', 0]]);
+  const pts = (id: string, ...p: number[]) => p.map((points) => ({ playerId: id, points }));
+  it('orders by score, then fewer matches', () => {
+    const r = crewRanking([...pts('a', 10, 0, 0), ...pts('b', 9, 0, 0), ...pts('c', 5, 3, 1, 0)], ['a', 'b', 'c']);
+    expect(r.ranked.map((x) => [x.playerId, x.score])).toEqual([['a', 13], ['c', 13], ['b', 12]]);
+  });
+  it('needs 3 matches in the month to be ranked; the rest wait, most matches first', () => {
+    const r = crewRanking([...pts('a', 25, 25), ...pts('b', 2, 0, 0), ...pts('c', 30)], ['a', 'b', 'c', 'd']);
+    expect(r.ranked.map((x) => x.playerId)).toEqual(['b']);
+    expect(r.notYet.map((x) => [x.playerId, x.matches])).toEqual([['a', 2], ['c', 1], ['d', 0]]);
   });
 });

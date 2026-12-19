@@ -37,6 +37,7 @@ export const sampleMatches = (): { pending: MatchView[]; recent: MatchView[] } =
 export const sampleCrews = (): CrewView[] => [{
   id: 'c1', name: crew.name, club: crew.club, inviteCode: 'tuesday1', month: crew.month, daysLeft: crew.daysLeft, members: crew.ranking.length,
   ranking: crew.ranking.map((r) => ({ id: r.id, name: players[r.id]!.name, initials: players[r.id]!.initials, level: players[r.id]!.level, points: r.points, matches: r.matches, move: r.move })),
+  notYet: [],
 }];
 
 export const samplePlayers = () => Object.values(players).filter((p) => p.id !== 'me').map((p) => ({ id: p.id, name: p.name, level: p.level, rd: p.rd }));
