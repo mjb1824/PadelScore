@@ -1,0 +1,42 @@
+import { Tabs, router } from 'expo-router';
+import { ColorValue, Pressable, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { colors } from '@/theme/tokens';
+
+const icon = (d: React.ReactNode) => ({ color }: { color: ColorValue }) => (
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={color as string} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">{d}</Svg>
+);
+
+export default function TabsLayout() {
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.lime,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.hairline, height: 84, paddingTop: 8 },
+        tabBarLabelStyle: { fontSize: 11 },
+        sceneStyle: { backgroundColor: colors.bg },
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon(<Path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />) }} />
+      <Tabs.Screen name="crew" options={{ title: 'Crew', tabBarIcon: icon(<><Circle cx={9} cy={8} r={3.5} /><Circle cx={17} cy={9} r={2.5} /><Path d="M3 20c0-3.5 3-5.5 6-5.5s6 2 6 5.5M15 14.5c3 0 6 1.5 6 4.5" /></>) }} />
+      <Tabs.Screen
+        name="plus"
+        options={{
+          title: '',
+          tabBarButton: () => (
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <Pressable accessibilityLabel="Enter a score" onPress={() => router.push('/score')}
+                style={{ marginTop: -26, width: 60, height: 60, borderRadius: 30, backgroundColor: colors.lime, borderWidth: 4, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
+                <Svg width={26} height={26} viewBox="0 0 24 24" stroke={colors.onLime} strokeWidth={2.4} strokeLinecap="round"><Path d="M12 5v14M5 12h14" /></Svg>
+              </Pressable>
+            </View>
+          ),
+        }}
+      />
+      <Tabs.Screen name="alerts" options={{ title: 'Alerts', tabBarIcon: icon(<><Path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><Path d="M10 20a2 2 0 0 0 4 0" /></>) }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon(<><Circle cx={12} cy={8} r={4} /><Path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></>) }} />
+    </Tabs>
+  );
+}
