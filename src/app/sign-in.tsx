@@ -1,4 +1,6 @@
+import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
+import { Platform } from 'react-native';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +9,9 @@ import { supabase } from '@/lib/supabase';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Button, Muted, Txt } from '@/ui/kit';
 
-// v1 interim sign-in: a 6-digit code by email. WhatsApp verification replaces it once the WhatsApp number is set up.
+// v1 interim sign-in by email. Supabase's default email has a sign-in link only; once custom SMTP is set up,
+// the template adds {{ .Token }} and the 6-digit code box below works too. WhatsApp verification comes later.
+const redirectTo = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : Linking.createURL('/');
 export default function SignIn() {
   const top = useSafeAreaInsets().top;
   const { setDemo } = useSession();
@@ -19,7 +23,7 @@ export default function SignIn() {
 
   const send = async () => {
     setBusy(true); setErr(null);
-    const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
+    const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: redirectTo } });
     setBusy(false); if (error) setErr(error.message); else setSent(true);
   };
   const verify = async () => {
@@ -40,9 +44,10 @@ export default function SignIn() {
         </>
       ) : (
         <>
-          <Muted style={{ marginTop: 40 }}>We sent a 6-digit code to {email}.</Muted>
+          <Txt style={{ marginTop: 40, fontSize: 16, fontFamily: fonts.bodyBold }}>Check your email</Txt>
+          <Muted style={{ marginTop: 4 }}>We sent a sign-in link to {email}. Open it on this device. If the email has a 6-digit code instead, enter it here.</Muted>
           <TextInput value={code} onChangeText={setCode} placeholder="123456" placeholderTextColor={colors.muted} keyboardType="number-pad" maxLength={6} style={[input, { letterSpacing: 8, fontFamily: fonts.display, fontSize: 22 }]} />
-          <Button title={busy ? 'Checking…' : 'Sign in'} disabled={busy || code.length < 6} onPress={verify} style={{ marginTop: 12, height: 52 }} />
+          <Button title={busy ? 'Checking…' : 'Sign in with code'} disabled={busy || code.length < 6} onPress={verify} style={{ marginTop: 12, height: 52 }} />
           <Pressable onPress={() => setSent(false)}><Muted style={{ marginTop: 12 }}>Use a different email</Muted></Pressable>
         </>
       )}
