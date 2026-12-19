@@ -1,13 +1,20 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { players } from '@/data/sample';
+import * as live from '@/data/live';
+import { SAMPLE_ME, sampleProfile } from '@/data/sampleViews';
+import { useLoad } from '@/data/useLoad';
 import { LEVELS, levelName, reliability, reliabilityLabel } from '@/lib/levels';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Display, Hairline, Label, Muted, SectionTitle, Txt } from '@/ui/kit';
 
+const loadMe = async () => (await live.loadProfile(await live.myId()))!;
+
 export default function Levels() {
-  const me = players.me; const top = useSafeAreaInsets().top; const mine = levelName(me.level);
+  const top = useSafeAreaInsets().top;
+  const { data: me } = useLoad(loadMe, () => sampleProfile(SAMPLE_ME));
+  if (!me) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  const mine = levelName(me.level);
   const ranges = ['0.5–1.9', '2.0–2.9', '3.0–3.9', '4.0–4.9', '5.0–5.9', '6.0–7.0'];
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 8, paddingBottom: 40 }}>

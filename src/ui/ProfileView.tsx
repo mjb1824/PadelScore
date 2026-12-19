@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { chart, PlayerRow } from '@/data/sample';
+import { ChartPoint, Profile } from '@/data/models';
 import { levelName, reliability, reliabilityLabel } from '@/lib/levels';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Avatar, Button, Display, Hairline, Label, Muted, Txt } from './kit';
@@ -9,7 +9,9 @@ import { LevelChart } from './LevelChart';
 
 const sideText = { right: 'Right · drive', left: 'Left · revés', both: 'Both' } as const;
 
-export function ProfileView({ p, own }: { p: PlayerRow; own?: boolean }) {
+export function ProfileView({ p, chart, own, demo, onFollow, onSignOut }: {
+  p: Profile; chart: ChartPoint[]; own?: boolean; demo?: boolean; onFollow?: () => void; onSignOut?: () => void;
+}) {
   const top = useSafeAreaInsets().top;
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: 40 }}>
@@ -18,8 +20,8 @@ export function ProfileView({ p, own }: { p: PlayerRow; own?: boolean }) {
         <Avatar initials={p.initials} color={colors.cyan} size={64} />
         <View style={{ flex: 1 }}>
           <Display style={{ fontSize: 24 }}>{p.name}</Display>
-          <Muted>{p.city} · Since {p.since}</Muted>
-          {!own && <Txt style={{ fontSize: 12, color: colors.lime }}>In Tuesday Night Crew with you</Txt>}
+          {p.since ? <Muted>Since {p.since}</Muted> : null}
+          {!own && p.sharedCrew ? <Txt style={{ fontSize: 12, color: colors.lime }}>In {p.sharedCrew} with you</Txt> : null}
         </View>
       </View>
       <View style={{ flexDirection: 'row', marginHorizontal: space.screen, marginTop: 16, paddingVertical: 12, backgroundColor: colors.surface, borderRadius: 16 }}>
@@ -29,7 +31,7 @@ export function ProfileView({ p, own }: { p: PlayerRow; own?: boolean }) {
       </View>
       <View style={{ flexDirection: 'row', gap: 10, marginHorizontal: space.screen, marginTop: 14 }}>
         {own ? <><Button title="Edit profile" kind="secondary" style={{ flex: 1 }} /><Button title="My QR" kind="secondary" style={{ flex: 1 }} /></>
-             : <><Button title="Follow" style={{ flex: 1 }} /><Button title="Message" kind="secondary" style={{ flex: 1 }} /></>}
+             : <><Button title={p.iFollow ? 'Following' : 'Follow'} kind={p.iFollow ? 'secondary' : 'primary'} style={{ flex: 1 }} onPress={onFollow} />{demo && <Button title="Message" kind="secondary" style={{ flex: 1 }} />}</>}
       </View>
 
       <View style={{ marginHorizontal: space.screen, marginTop: 18, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(212,255,58,0.45)' }}>
@@ -43,17 +45,22 @@ export function ProfileView({ p, own }: { p: PlayerRow; own?: boolean }) {
           <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(143,166,191,0.2)', marginTop: 6 }}><View style={{ width: `${reliability(p.rd)}%`, height: 6, borderRadius: 3, backgroundColor: colors.cyan }} /></View>
           <Muted style={{ fontSize: 11, marginTop: 4 }}>{reliabilityLabel(p.matches)} · rises with every match played</Muted>
         </View>
-        <LevelChart points={chart} />
+        {chart.length > 1 ? <LevelChart points={chart} /> : <Muted style={{ marginVertical: 10 }}>No confirmed matches yet.</Muted>}
         <Pressable onPress={() => router.push('/levels')}><Txt style={{ color: colors.cyan, fontSize: 13 }}>How levels work</Txt></Pressable>
       </View>
 
       <View style={{ flexDirection: 'row', marginHorizontal: space.screen, marginTop: 12 }}>
         <Hairline style={{ position: 'absolute', top: 0, left: 0, right: 0 }} />
-        {[['Hand', p.hand === 'left' ? 'Left' : 'Right'], ['Side', sideText[p.side ?? 'both']]].map(([l, v]) => (
+        {[['Hand', p.hand === 'left' ? 'Left' : p.hand === 'right' ? 'Right' : '–'], ['Side', p.side ? sideText[p.side] : '–']].map(([l, v]) => (
           <View key={l} style={{ flex: 1, paddingVertical: 12 }}><Label>{l}</Label><Txt style={{ fontFamily: fonts.bodyBold, fontSize: 15 }}>{v}</Txt></View>
         ))}
         <Hairline style={{ position: 'absolute', bottom: 0, left: 0, right: 0 }} />
       </View>
+      {own && onSignOut && (
+        <Pressable onPress={onSignOut} style={{ paddingHorizontal: space.screen, marginTop: 28 }}>
+          <Txt style={{ color: colors.cyan }}>{demo ? 'Leave sample data' : 'Sign out'}</Txt>
+        </Pressable>
+      )}
     </ScrollView>
   );
 }

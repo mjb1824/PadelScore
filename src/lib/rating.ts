@@ -1,6 +1,6 @@
 // Level maths from the plan's "Level and rating system". Pure functions only; never duplicate elsewhere.
-import { games, SetScore } from './score';
-import { round2 } from './levels';
+import { games, type SetScore } from './score.ts';
+import { round2 } from './levels.ts';
 
 export type Player = { level: number; rd: number; guest?: boolean };
 export type Match = { teamA: [Player, Player]; teamB: [Player, Player]; sets: SetScore[]; friendly?: boolean };
