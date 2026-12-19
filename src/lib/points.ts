@@ -17,3 +17,13 @@ export function rankingScore(matchPointsThisMonth: number[]): number {
   const sum = best.reduce((s, p) => s + p, 0);
   return Math.round((sum + Math.min(10, matchPointsThisMonth.length)) * 10) / 10;
 }
+
+export type RankingRow = { playerId: string; score: number; matches: number };
+/** A crew's monthly ranking from its ranking_points rows: highest score first, ties to fewer matches played. */
+export function crewRanking(rows: { playerId: string; points: number }[], members: string[] = []): RankingRow[] {
+  const by = new Map<string, number[]>(members.map((m) => [m, []]));
+  for (const r of rows) by.set(r.playerId, [...(by.get(r.playerId) ?? []), r.points]);
+  return [...by.entries()]
+    .map(([playerId, pts]) => ({ playerId, score: rankingScore(pts), matches: pts.length }))
+    .sort((x, y) => y.score - x.score || x.matches - y.matches);
+}

@@ -35,7 +35,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "bundle:settle": "deno bundle --external 'npm:*' -o dist/settle-match.js supabase/functions/settle-match/index.ts"
   },
   "private": true
 }
