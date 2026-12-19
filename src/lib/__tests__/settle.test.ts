@@ -41,7 +41,7 @@ describe('settling a match', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.winnerTeam).toBe(1);
-    expect(r.players.map((p) => +(p.levelAfter - p.levelBefore).toFixed(2))).toEqual([0.08, 0.13, -0.05, -0.06]);
+    expect(r.players.map((p) => +(p.levelAfter - p.levelBefore).toFixed(2))).toEqual([0.10, 0.17, -0.07, -0.08]);
     expect(r.players[0].points).toBeCloseTo(24.6, 1);
     expect(r.players[2].points).toBe(3); // lost, but won a set
     expect(r.season).toBe('2026-12');

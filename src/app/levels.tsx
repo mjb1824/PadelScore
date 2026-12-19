@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as live from '@/data/live';
 import { SAMPLE_ME, sampleProfile } from '@/data/sampleViews';
 import { useLoad } from '@/data/useLoad';
-import { LEVELS, levelName, reliability, reliabilityLabel } from '@/lib/levels';
+import { LEVELS, levelName, reliability, reliabilityLabel, SETTLED_AT } from '@/lib/levels';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Display, Hairline, Label, Muted, SectionTitle, Txt } from '@/ui/kit';
 
@@ -44,13 +44,13 @@ export default function Levels() {
         ))}
       </View>
       <SectionTitle title="How it moves" />
-      <Txt style={{ paddingHorizontal: space.screen, color: colors.body }}>Before each match we work out your chance of winning from all four levels. After it, your level moves by how surprising the result was.</Txt>
+      <Txt style={{ paddingHorizontal: space.screen, color: colors.body }}>Before each match we work out your chance of winning from the two teams' average levels. Win and your level goes up, lose and it goes down. Beating a stronger pair moves it a lot; beating a weaker pair moves it a little. Sets won 6–0 or 6–1 add a small bonus.</Txt>
       <SectionTitle title="Level reliability" />
       <View style={{ paddingHorizontal: space.screen }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt style={{ color: colors.body }}>How sure we are of your level</Txt><Display style={{ color: colors.cyan }}>{reliability(me.rd)}%</Display></View>
         <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(143,166,191,0.2)', marginTop: 8 }}><View style={{ width: `${reliability(me.rd)}%`, height: 6, borderRadius: 3, backgroundColor: colors.cyan }} /></View>
-        <Muted style={{ fontSize: 12, marginTop: 6 }}>{reliabilityLabel(me.matches)} · {me.matches} matches. Settled at 15.</Muted>
-        <Txt style={{ color: colors.body, marginTop: 12 }}>Every match makes it more certain. While it's low, your level moves fast so it finds you quickly. Once you're settled, it moves slowly and one bad night won't sink it.</Txt>
+        <Muted style={{ fontSize: 12, marginTop: 6 }}>{reliabilityLabel(me.matches)} · {me.matches} matches. Settled at {SETTLED_AT}.</Muted>
+        <Txt style={{ color: colors.body, marginTop: 12 }}>Every match makes it more certain. For your first 10 matches your level moves fast so it finds you quickly. Once you're settled, it moves slowly and one bad night won't sink it.</Txt>
       </View>
     </ScrollView>
   );

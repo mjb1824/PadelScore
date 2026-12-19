@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { checkSet, checkMatch, games } from '../score';
-import { winChance, actualScore, kFactor, rateMatch, clampLevel, nextRd } from '../rating';
+import { winChance, bigSets, kFactor, rateMatch, clampLevel, nextRd } from '../rating';
 import { winPoints, lossPoints, matchPoints, rankingScore } from '../points';
 import { levelName, reliability, reliabilityLabel, startingLevel } from '../levels';
 
@@ -29,29 +29,70 @@ describe('set validation', () => {
 });
 
 describe('rating', () => {
+  const settled = (level: number) => ({ level, rd: 0.2 });
   it('even teams are 50%', () => expect(winChance(4, 4)).toBeCloseTo(0.5));
-  it('margin: 6-0 6-0 win scores 1.0', () => expect(actualScore([{a:6,b:0},{a:6,b:0}], true)).toBeCloseTo(1));
   it('K from rd', () => { expect(kFactor(1)).toBeCloseTo(0.4); expect(kFactor(0.2)).toBeCloseTo(0.1); });
-  it('clamps and rd floor', () => { expect(clampLevel(7.3)).toBe(7); expect(clampLevel(0.2)).toBe(0.5); expect(nextRd(0.21)).toBe(0.2); });
-  it('worked example from the plan', () => {
+  it('clamps', () => { expect(clampLevel(7.3)).toBe(7); expect(clampLevel(0.2)).toBe(0.5); });
+
+  it('worked example: beating a stronger pair (41% chance)', () => {
     const r = rateMatch({
       teamA: [{level:4.12, rd:0.40},{level:3.85, rd:0.70}],
       teamB: [{level:4.30, rd:0.25},{level:4.05, rd:0.30}],
       sets: [{a:6,b:4},{a:3,b:6},{a:6,b:3}],
     }, true);
-    expect(r.scoreA).toBeCloseTo(0.861, 3);
-    expect(r.expectedA).toBeCloseTo(0.41, 1);
-    expect(r.a[0].delta).toBeCloseTo(0.08, 2);
-    expect(r.a[1].delta).toBeCloseTo(0.13, 2);
-    expect(r.b[0].delta).toBeCloseTo(-0.05, 2);
-    expect(r.b[1].delta).toBeCloseTo(-0.06, 2);
+    expect(r.expectedA).toBeCloseTo(0.41, 2);
+    expect(r.a.map((u) => u.delta)).toEqual([0.10, 0.17]);
+    expect(r.b.map((u) => u.delta)).toEqual([-0.07, -0.08]);
   });
+
+  it('rule 2: a win always raises, a loss always lowers, even when it was expected', () => {
+    const lopsided = { teamA: [settled(5), settled(5)] as [any, any], teamB: [settled(2), settled(2)] as [any, any], sets: [{a:7,b:6},{a:7,b:6}] };
+    const fav = rateMatch(lopsided, true);
+    expect(fav.a[0].delta).toBeGreaterThan(0);
+    expect(fav.b[0].delta).toBeLessThan(0);
+    const close = rateMatch({ ...lopsided, sets: [{a:6,b:7},{a:7,b:5},{a:10,b:8,superTiebreak:true}] }, true);
+    expect(close.a[0].delta).toBeGreaterThan(0);
+    // the favourites losing narrowly still drop; the underdogs rise
+    const upset = rateMatch({ ...lopsided, sets: [{a:6,b:7},{a:6,b:7}] }, false);
+    expect(upset.b[0].delta).toBeGreaterThan(0);
+    expect(upset.a[0].delta).toBeLessThan(0);
+  });
+  it('rule 2: beating a stronger pair gives a much bigger rise than beating a weaker one', () => {
+    const t = (a: number, b: number) => rateMatch({ teamA: [settled(a), settled(a)], teamB: [settled(b), settled(b)], sets: [{a:6,b:4},{a:6,b:4}] }, true).a[0].delta;
+    expect(t(4, 4.6)).toBeGreaterThan(3 * t(4, 3.4));
+    expect(t(4, 3.4)).toBeGreaterThanOrEqual(0.01);
+  });
+
+  it('rule 3: big moves for about 10 matches, then smaller until settled', () => {
+    let rd = 1; const ks: number[] = [];
+    for (let i = 0; i < 20; i++) { ks.push(kFactor(rd)); rd = nextRd(rd); }
+    expect(ks[9]).toBeGreaterThan(0.32); // 10th match still moves nearly as much as the first
+    expect(ks[14]).toBeLessThan(0.2);
+    expect(rd).toBe(0.2);
+    expect(ks.every((k, i) => i === 0 || k <= ks[i - 1]!)).toBe(true);
+  });
+
+  it('rule 4: margin only counts for sets won 6-0 or 6-1', () => {
+    expect(bigSets([{a:6,b:0},{a:6,b:1}], true)).toBe(2);
+    expect(bigSets([{a:6,b:2},{a:7,b:5}], true)).toBe(0);
+    expect(bigSets([{a:1,b:6},{a:6,b:1},{a:10,b:0,superTiebreak:true}], true)).toBe(1);
+    const m = (sets: {a:number;b:number}[]) => rateMatch({ teamA: [settled(4), settled(4)], teamB: [settled(4), settled(4)], sets }, true).a[0].delta;
+    expect(m([{a:6,b:2},{a:6,b:2}])).toBe(m([{a:7,b:6},{a:7,b:6}])); // 6-2 is no different from 7-6
+    expect(m([{a:6,b:0},{a:6,b:1}])).toBeGreaterThan(m([{a:6,b:2},{a:6,b:2}]));
+    expect(m([{a:6,b:0},{a:6,b:1}])).toBeLessThanOrEqual(m([{a:6,b:2},{a:6,b:2}]) * 1.25);
+  });
+
+  it('rule 5: partners are rated against the team average', () => {
+    const r = rateMatch({ teamA: [settled(5), settled(3)], teamB: [settled(4), settled(4)], sets: [{a:4,b:6},{a:4,b:6}] }, false);
+    expect(r.a[0].delta).toBe(r.a[1].delta); // the stronger partner loses no more than the weaker one
+  });
+
   it('friendly changes nothing', () => {
     const r = rateMatch({ teamA:[{level:4,rd:1},{level:4,rd:1}], teamB:[{level:4,rd:1},{level:4,rd:1}], sets:[{a:6,b:0},{a:6,b:0}], friendly:true }, true);
     expect(r.a[0].delta).toBe(0); expect(r.a[0].rdAfter).toBe(1);
   });
   it('guest match counts at half weight; guest is not rated', () => {
-    const base = { teamA:[{level:4,rd:1},{level:4,rd:1}] as [any,any], sets:[{a:6,b:0},{a:6,b:0}] };
+    const base = { teamA:[{level:4,rd:1},{level:4,rd:1}] as [any,any], sets:[{a:6,b:3},{a:6,b:3}] };
     const full = rateMatch({ ...base, teamB:[{level:4,rd:1},{level:4,rd:1}] }, true);
     const half = rateMatch({ ...base, teamB:[{level:4,rd:1},{level:4,rd:1,guest:true}] }, true);
     expect(half.a[0].delta).toBeCloseTo(full.a[0].delta / 2, 1);
@@ -75,6 +116,6 @@ describe('ranking points', () => {
 describe('levels', () => {
   it('names', () => { expect(levelName(4.12)).toBe('Advanced'); expect(levelName(5)).toBe('Competition'); expect(levelName(0.5)).toBe('Beginner'); });
   it('reliability %', () => { expect(reliability(1)).toBe(0); expect(reliability(0.2)).toBe(100); });
-  it('labels', () => { expect(reliabilityLabel(4)).toBe('New'); expect(reliabilityLabel(8)).toBe('Settling'); expect(reliabilityLabel(15)).toBe('Settled'); });
+  it('labels', () => { expect(reliabilityLabel(9)).toBe('New'); expect(reliabilityLabel(10)).toBe('Settling'); expect(reliabilityLabel(20)).toBe('Settled'); });
   it('quiz example: weekly, 2 years, volleys and lobs = 3.6', () => expect(startingLevel(2, 2, 2)).toBeCloseTo(3.6));
 });

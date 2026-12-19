@@ -22,9 +22,11 @@ export function reliability(rd: number): number {
 }
 
 export type ReliabilityLabel = 'New' | 'Settling' | 'Settled';
+/** New for the first 10 matches (levels move fast), settled from 20 (when rd reaches its floor). */
+export const NEW_UNTIL = 10, SETTLED_AT = 20;
 export function reliabilityLabel(matches: number): ReliabilityLabel {
-  if (matches < 5) return 'New';
-  if (matches < 15) return 'Settling';
+  if (matches < NEW_UNTIL) return 'New';
+  if (matches < SETTLED_AT) return 'Settling';
   return 'Settled';
 }
 
