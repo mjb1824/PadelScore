@@ -46,3 +46,52 @@ export function games(sets: SetScore[]): { a: number; b: number } {
   }
   return { a, b };
 }
+
+/** True if this pair of box values is a finished set (or super tie-break). Empty boxes are not. */
+const finished = (x: string, y: string, superTiebreak: boolean) =>
+  x !== '' && y !== '' && checkSet({ a: +x, b: +y, superTiebreak }).ok;
+
+/**
+ * Could a box holding this one digit still be the start of a two-digit score (10-8, 11-9, 12-10)?
+ * A "1" alone with the other box empty might be 1-6 or 10-8, so we wait for the next key.
+ */
+function couldGrow(d: string, other: string, superTiebreak: boolean): boolean {
+  if (d !== '1' && !(superTiebreak && d === '2' && other !== '')) return false;
+  if (other === '') return true;
+  if (finished(d, other, superTiebreak)) return false;
+  for (let x = 0; x <= 9; x++) if (finished(d + x, other, superTiebreak)) return true;
+  return false;
+}
+
+export type KeyResult = {
+  /** The box's new value. */
+  value: string;
+  /** Move the cursor to the next box. */
+  move: boolean;
+  /** The key belongs in the next box instead: type it there. */
+  carry?: string;
+};
+
+/**
+ * One digit typed on the Enter score keypad into a box holding `cur`, whose partner box in the same set holds `other`.
+ * Most games are one digit, so the cursor jumps after one. A "1" waits when a two-digit score (10-8, 11-9) is possible:
+ * the next digit either extends it, or, if that makes no sense, goes to the next box.
+ */
+export function typeDigit(cur: string, other: string, key: string, superTiebreak = false): KeyResult {
+  const pending = cur.length === 1 && couldGrow(cur, other, superTiebreak);
+  if (pending) {
+    const two = cur + key;
+    const fits = other === '' ? +two <= (superTiebreak ? 19 : 12) : finished(two, other, superTiebreak);
+    return fits ? { value: two, move: true } : { value: cur, move: true, carry: key };
+  }
+  // An empty box, or one that already held a full score (tapped to fix): start it again.
+  return { value: key, move: !couldGrow(key, other, superTiebreak) };
+}
+
+/** Same sets, same order, same scores. Both read team A first. */
+export function sameSets(x: SetScore[], y: SetScore[]): boolean {
+  return x.length === y.length && x.every((s, i) => s.a === y[i]!.a && s.b === y[i]!.b && !!s.superTiebreak === !!y[i]!.superTiebreak);
+}
+
+/** "6-4 3-6 10-8" */
+export const setsText = (sets: SetScore[]) => sets.map((s) => `${s.a}-${s.b}`).join(' ');
