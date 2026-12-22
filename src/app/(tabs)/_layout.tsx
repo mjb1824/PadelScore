@@ -1,5 +1,5 @@
-import { Tabs, router } from 'expo-router';
-import { ColorValue, Pressable, View } from 'react-native';
+import { Tabs } from 'expo-router';
+import { ColorValue, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useEffect } from 'react';
 import * as live from '@/data/live';
@@ -40,20 +40,6 @@ export default function TabsLayout() {
           {dot > 0 && <View accessibilityLabel={`${dot} waiting for you`} style={{ position: 'absolute', top: -1, right: -3, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.lime, borderWidth: 1.5, borderColor: colors.bg }} />}
         </View>
       ) }} />
-      <Tabs.Screen
-        name="plus"
-        options={{
-          title: '',
-          tabBarButton: () => (
-            <View style={{ flex: 1, alignItems: 'center' }}>
-              <Pressable accessibilityLabel="Enter a score" onPress={() => router.push('/score')}
-                style={{ marginTop: -26, width: 60, height: 60, borderRadius: 30, backgroundColor: colors.lime, borderWidth: 4, borderColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-                <Svg width={26} height={26} viewBox="0 0 24 24" stroke={colors.onLime} strokeWidth={2.4} strokeLinecap="round"><Path d="M12 5v14M5 12h14" /></Svg>
-              </Pressable>
-            </View>
-          ),
-        }}
-      />
       <Tabs.Screen name="crew" options={{ title: 'Crew', tabBarIcon: icon(<><Circle cx={9} cy={8} r={3.5} /><Circle cx={17} cy={9} r={2.5} /><Path d="M3 20c0-3.5 3-5.5 6-5.5s6 2 6 5.5M15 14.5c3 0 6 1.5 6 4.5" /></>) }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon(<><Circle cx={12} cy={8} r={4} /><Path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></>) }} />
     </Tabs>

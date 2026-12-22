@@ -11,7 +11,7 @@ import { disputeStage } from '@/lib/dispute';
 import { SetScore, setsText } from '@/lib/score';
 import { setHomeDot } from '@/lib/session';
 import { MIN_MATCHES_TO_RANK } from '@/lib/points';
-import { LEVELS, levelName, reliability } from '@/lib/levels';
+import { LEVELS, levelName } from '@/lib/levels';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Avatar, Button, Card, delta, Hairline, Label, Logo, Muted, SectionTitle, Txt, Waiting } from '@/ui/kit';
 import { LevelChart } from '@/ui/LevelChart';
@@ -130,7 +130,7 @@ export default function Home() {
             <Txt style={{ color: lastDelta > 0 ? colors.lime : colors.loss, fontSize: 15 }}>{lastDelta > 0 ? '▲' : '▼'} {Math.abs(lastDelta).toFixed(2)}</Txt>
           )}
         </Pressable>
-        <Txt><Txt style={{ fontFamily: fonts.bodyBold }}>{levelName(me.level)}</Txt><Txt style={{ color: colors.muted }}> · Level reliability {reliability(me.rd)}%</Txt></Txt>
+        <Txt style={{ fontFamily: fonts.bodyBold }}>{levelName(me.level)}</Txt>
       </View>
 
       <View style={{ paddingHorizontal: space.screen, marginTop: 22 }}>
