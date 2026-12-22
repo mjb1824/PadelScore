@@ -7,14 +7,14 @@ import { setNextPath, takeNextPath, useSession } from '@/lib/session';
 import { safePath } from '@/lib/path';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, space } from '@/theme/tokens';
-import { Button, Muted, Txt } from '@/ui/kit';
+import { Button, Logo, Muted, Txt } from '@/ui/kit';
 
 // v1 sign-in: email + password ("Confirm email" is off in Supabase). Password reset sends an email, which needs custom SMTP in Supabase.
 // Later: email code once a sender is set up, then WhatsApp verification.
 export default function SignIn() {
   const top = useSafeAreaInsets().top;
   const { setDemo } = useSession();
-  // ?next=/c/<code>: came from a confirm link. ?mode=up: straight to Create account.
+  // ?next=/c/<code> or /j/<code>: came from a shared link. ?mode=up: straight to Create account.
   const params = useLocalSearchParams<{ next?: string; mode?: string }>();
   const [mode, setMode] = useState<'in' | 'up' | 'reset'>(params.mode === 'up' ? 'up' : 'in');
   const [sentReset, setSentReset] = useState(false);
@@ -48,11 +48,11 @@ export default function SignIn() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: top + 60, paddingHorizontal: space.screen }}>
-      <Txt style={{ fontFamily: fonts.display, fontSize: 30, letterSpacing: 0.5 }}>PADEL SCORE <Txt style={{ fontFamily: fonts.display, fontSize: 30, color: colors.cyan }}>//</Txt> IL</Txt>
+      <Logo size={30} />
       <Txt style={{ color: colors.body, marginTop: 8, fontSize: 15 }}>Your level, your scores and your crew's ranking.</Txt>
       <TextInput value={email} onChangeText={setEmail} placeholder="Email" placeholderTextColor={colors.muted} autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={[input, { marginTop: 40 }]} />
       {mode !== 'reset' && <TextInput value={password} onChangeText={setPassword} placeholder={mode === 'up' ? 'Password (8+ characters)' : 'Password'} placeholderTextColor={colors.muted} secureTextEntry autoComplete={mode === 'up' ? 'new-password' : 'current-password'} onSubmitEditing={() => ok && go()} style={input} />}
-      {params.next && mode !== 'reset' && <Muted style={{ marginTop: 10 }}>{mode === 'up' ? 'Create an account, then you can confirm the match.' : 'Sign in to confirm the match.'}</Muted>}
+      {params.next && mode !== 'reset' && <Muted style={{ marginTop: 10 }}>{`${mode === 'up' ? 'Create an account, then you can' : 'Sign in to'} ${params.next.startsWith('/j/') ? 'join the crew' : 'confirm the match'}.`}</Muted>}
       {sentReset ? (
         <Txt style={{ marginTop: 16, color: colors.body }}>Check your email for a link to choose a new password. It can take a minute; look in spam too.</Txt>
       ) : (

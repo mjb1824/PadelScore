@@ -297,6 +297,13 @@ export async function joinCrew(code: string): Promise<string> {
   fail(error);
   return data as string;
 }
+export type LinkCrew = { id: string; name: string; club: string | null; members: number; joined: boolean };
+/** The crew behind a join link. Works signed out. */
+export async function crewByCode(code: string): Promise<LinkCrew | null> {
+  const { data, error } = await supabase.rpc('crew_by_code', { code });
+  fail(error);
+  return data as LinkCrew | null;
+}
 export async function setFollow(id: string, on: boolean) {
   const me = await myId();
   if (on) fail((await supabase.from('follows').insert({ follower: me, followee: id })).error);

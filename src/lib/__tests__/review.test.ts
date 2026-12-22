@@ -1,5 +1,6 @@
 // Fixes from the 22 Dec review.
 import { describe, expect, it } from 'vitest';
+import { dayIL, entryDays, playedOn } from '../match.ts';
 import { safePath } from '../path.ts';
 import { crewsForMatch, needsConfirmFrom, type SettleSlot } from '../settle.ts';
 
@@ -33,5 +34,19 @@ describe('where to go after sign-in', () => {
   it('keeps paths inside the app', () => expect(safePath('/c/abc123')).toBe('/c/abc123'));
   it('refuses other sites', () => {
     for (const p of ['//evil.example', '/\\evil.example', 'https://evil.example', '', null, undefined]) expect(safePath(p)).toBeNull();
+  });
+});
+
+describe('entering a match from the past week', () => {
+  const now = new Date('2026-12-23T22:30:00Z'); // already Thursday 24 Dec in Israel
+  it('offers today and the 6 days before, by the day in Israel', () => {
+    expect(entryDays(now).map((d) => d.label)).toEqual(['Today', 'Yesterday', 'Tue 22', 'Mon 21', 'Sun 20', 'Sat 19', 'Fri 18']);
+  });
+  it('labels match the day that is recorded', () => {
+    for (const { daysAgo, label } of entryDays(now).slice(2)) expect(Number(dayIL(playedOn(daysAgo, now).toISOString()).slice(8))).toBe(Number(label.split(' ')[1]));
+  });
+  it('even the oldest still needs only one confirmation per team', () => {
+    const oldest = entryDays(now).at(-1)!.daysAgo;
+    expect(needsConfirmFrom({ playedAt: playedOn(oldest, now).toISOString(), createdAt: now.toISOString(), slots }, 'b')).toBe(false);
   });
 });

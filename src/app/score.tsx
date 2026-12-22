@@ -8,7 +8,7 @@ import { initialsOf, MatchView, Person, shortName, teamLabel } from '@/data/mode
 import { players as samplePlayers } from '@/data/sample';
 import { useSession } from '@/lib/session';
 import { settleMatch, SlotNo, teamsOk } from '@/lib/settle';
-import { swapPartners } from '@/lib/match';
+import { entryDays, playedOn, swapPartners } from '@/lib/match';
 import { checkMatch, checkSet, SetScore, setsText, typeDigit } from '@/lib/score';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Avatar, Button, delta, Display, Hairline, Label, Muted, Txt } from '@/ui/kit';
@@ -58,7 +58,7 @@ export default function EnterScore() {
   const { demo } = useSession();
   const [slots, setSlots] = useState<Slot[]>([null, null, null, null]);
   const [club, setClub] = useState('');
-  const [day, setDay] = useState<0 | 1>(0);
+  const [day, setDay] = useState(0);
   const [picking, setPicking] = useState<number | null>(null);
   const [sameFour, setSameFour] = useState(false);
   const [sending, setSending] = useState(false);
@@ -108,7 +108,7 @@ export default function EnterScore() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => { if (ready) setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [ready]);
 
-  const playedAt = () => new Date(Date.now() - day * 86400000);
+  const playedAt = () => playedOn(day, new Date());
   const run = async (f: () => Promise<void>) => {
     setSending(true); setSendErr(null);
     try { await f(); } catch (e) { setSendErr((e as Error).message); } finally { setSending(false); }
@@ -241,14 +241,17 @@ export default function EnterScore() {
               : `${fixing.byName === 'you' ? 'Correct your entry' : `Enter the score as you remember it. If it's different from ${fixing.byName}'s, the match waits until you agree`}.`}
           </Muted>
         )}
-        {!fix && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-          {(['Today', 'Yesterday'] as const).map((l, i) => (
-            <Pressable key={l} onPress={() => setDay(i as 0 | 1)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: day === i ? colors.cyan : 'transparent', borderWidth: 1, borderColor: colors.hairline }}>
-              <Txt style={{ fontSize: 12, color: day === i ? colors.bg : colors.text }}>{l}</Txt>
-            </Pressable>
-          ))}
+        {!fix && <View style={{ marginTop: 8 }}>
+          {/* The past week, scrolling sideways to the screen's edge. */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.screen }} contentContainerStyle={{ gap: 8, paddingHorizontal: space.screen }}>
+            {entryDays(new Date()).map(({ daysAgo, label }) => (
+              <Pressable key={daysAgo} onPress={() => setDay(daysAgo)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: day === daysAgo ? colors.cyan : 'transparent', borderWidth: 1, borderColor: colors.hairline }}>
+                <Txt style={{ fontSize: 12, color: day === daysAgo ? colors.bg : colors.text }}>{label}</Txt>
+              </Pressable>
+            ))}
+          </ScrollView>
           <TextInput value={club} onChangeText={setClub} placeholder="Club (optional)" placeholderTextColor={colors.muted}
-            style={{ flex: 1, height: 34, color: colors.text, fontFamily: fonts.body, fontSize: 13, borderBottomWidth: 1, borderBottomColor: colors.hairline }} />
+            style={{ height: 34, marginTop: 6, color: colors.text, fontFamily: fonts.body, fontSize: 13, borderBottomWidth: 1, borderBottomColor: colors.hairline }} />
         </View>}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
           <Team slots={slots.slice(0, 2)} offset={0} color={colors.lime} title="Your team" onPick={setPicking} locked={!!fix} />
