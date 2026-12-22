@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChartPoint, Profile } from '@/data/models';
 import { levelName, reliability, reliabilityLabel } from '@/lib/levels';
-import { colors, fonts, space, tabBar } from '@/theme/tokens';
+import { colors, fonts, space } from '@/theme/tokens';
 import { goBack } from './goBack';
 import { Avatar, Button, Display, Hairline, Label, Muted, Txt } from './kit';
 import { LevelChart } from './LevelChart';
@@ -15,7 +15,7 @@ export function ProfileView({ p, chart, own, demo, onFollow, onSignOut }: {
 }) {
   const top = useSafeAreaInsets().top;
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: own ? tabBar.scrollEnd : 40 }}>
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: 40 }}>
       {!own && <Pressable onPress={goBack} style={{ paddingHorizontal: space.screen, paddingVertical: 6 }}><Txt style={{ fontSize: 22 }}>‹</Txt></Pressable>}
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', paddingHorizontal: space.screen }}>
         <Avatar initials={p.initials} color={colors.cyan} size={64} />

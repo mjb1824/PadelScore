@@ -11,7 +11,7 @@ import { useLoad } from '@/data/useLoad';
 import { disputeStage } from '@/lib/dispute';
 import { MIN_MATCHES_TO_RANK } from '@/lib/points';
 import { SetScore, setsText } from '@/lib/score';
-import { colors, fonts, space, tabBar } from '@/theme/tokens';
+import { colors, fonts, space } from '@/theme/tokens';
 import { Avatar, Button, Display, Hairline, Label, Muted, SectionTitle, Txt, Waiting } from '@/ui/kit';
 
 async function load() {
@@ -85,7 +85,7 @@ export default function Crew() {
   const crew = crews.find((c) => c.id === pick) ?? crews[0];
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: tabBar.scrollEnd }}>
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: 40 }}>
       {!crew ? (
         <>
           <View style={{ paddingHorizontal: space.screen }}>
