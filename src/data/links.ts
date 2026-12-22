@@ -1,4 +1,4 @@
-// Confirm links shared in WhatsApp: /c/<share code> on the web app.
+// Links shared in WhatsApp: /c/<share code> confirms a match, /j/<invite code> joins a crew.
 import { Linking, Platform } from 'react-native';
 import { setsText } from '@/lib/score';
 import { MatchView, Person } from './models';
@@ -27,5 +27,6 @@ export function openWhatsApp(text: string) {
   Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`).catch(() => {});
 }
 
+export const joinLink = (code: string) => `${appUrl()}/j/${code}`;
 export const inviteMessage = (crew: { name: string; inviteCode: string }) =>
-  `Join ${crew.name} on Padel Score // IL: ${appUrl()}\nSign up, open Crew and enter the code ${crew.inviteCode}`;
+  `Join ${crew.name} on Padel Score // IL. Tap to join: ${joinLink(crew.inviteCode)}`;

@@ -35,12 +35,13 @@ function Gate() {
   const { session, ready, hasProfile, demo } = useSession();
   const seg = useSegments()[0] as string | undefined;
   const path = usePathname();
+  const isLink = seg === 'c' || seg === 'j';
   const needsSetup = !!session && hasProfile === false;
-  // Signed up earlier but never finished setup, and now opened a confirm link: come back to it afterwards.
-  useEffect(() => { if (needsSetup && seg === 'c') setNextPath(path); }, [needsSetup, seg, path]);
+  // Signed up earlier but never finished setup, and now opened a shared link: come back to it afterwards.
+  useEffect(() => { if (needsSetup && isLink) setNextPath(path); }, [needsSetup, isLink, path]);
   if (!ready || demo) return null;
-  // A confirm link (/c/<code>) and the password reset page open before sign-in.
-  if (!session && seg !== 'sign-in' && seg !== 'c' && seg !== 'reset') return <Redirect href="/sign-in" />;
+  // Shared links (/c/<code> confirms, /j/<code> joins a crew) and the password reset page open before sign-in.
+  if (!session && seg !== 'sign-in' && !isLink && seg !== 'reset') return <Redirect href="/sign-in" />;
   if (needsSetup && seg !== 'onboarding') return <Redirect href="/onboarding" />;
   return null;
 }

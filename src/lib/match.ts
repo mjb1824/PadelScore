@@ -33,6 +33,23 @@ export function recentPlayers<T extends Played>(matches: T[][], me: string, n = 
 /** Calendar day in Israel, e.g. '2026-12-19'. */
 export const dayIL = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
 
+/**
+ * Days a match can be entered for, newest first: today and the 6 before it. A match entered more than 7 days late
+ * needs all four players to confirm (LATE_ENTRY_DAYS in ./settle), so the list stops before that.
+ */
+export const ENTRY_DAYS = 7;
+export function entryDays(now: Date): { daysAgo: number; label: string }[] {
+  return Array.from({ length: ENTRY_DAYS }, (_, daysAgo) => {
+    if (daysAgo === 0) return { daysAgo, label: 'Today' };
+    if (daysAgo === 1) return { daysAgo, label: 'Yesterday' };
+    const [y, m, d] = dayIL(now.toISOString()).split('-').map(Number);
+    const label = new Date(Date.UTC(y!, m! - 1, d! - daysAgo)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+    return { daysAgo, label };
+  });
+}
+/** When a match on that day is recorded as played: the same time of day as now. */
+export const playedOn = (daysAgo: number, now: Date) => new Date(now.getTime() - daysAgo * 86400000);
+
 export type Lineup = { us: (string | null)[]; them: (string | null)[] };
 const sameTeam = (x: (string | null)[], y: (string | null)[]) => {
   const ids = (t: (string | null)[]) => t.filter(Boolean).sort().join(',');

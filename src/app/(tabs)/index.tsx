@@ -13,7 +13,7 @@ import { setHomeDot } from '@/lib/session';
 import { MIN_MATCHES_TO_RANK } from '@/lib/points';
 import { LEVELS, levelName, reliability } from '@/lib/levels';
 import { colors, fonts, space } from '@/theme/tokens';
-import { Avatar, Button, Card, delta, Hairline, Label, Muted, SectionTitle, Txt, Waiting } from '@/ui/kit';
+import { Avatar, Button, Card, delta, Hairline, Label, Logo, Muted, SectionTitle, Txt, Waiting } from '@/ui/kit';
 import { LevelChart } from '@/ui/LevelChart';
 import { ScoreLines } from '@/ui/ScoreLines';
 
@@ -114,7 +114,7 @@ export default function Home() {
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: 40 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.screen }}>
-        <Txt style={{ fontFamily: fonts.display, fontSize: 22, letterSpacing: 0.5 }}>PADEL SCORE <Txt style={{ fontFamily: fonts.display, fontSize: 22, color: colors.cyan }}>//</Txt> IL</Txt>
+        <Logo size={22} />
         {demo && <Label color={colors.cyan}>Sample data</Label>}
       </View>
 

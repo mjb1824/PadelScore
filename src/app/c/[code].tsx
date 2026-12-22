@@ -6,7 +6,7 @@ import * as live from '@/data/live';
 import { dateLabel, MatchView, shortName } from '@/data/models';
 import { useSession } from '@/lib/session';
 import { colors, fonts, space } from '@/theme/tokens';
-import { Button, Display, Hairline, Label, Muted, Txt } from '@/ui/kit';
+import { Button, Display, Hairline, Label, Logo, Muted, Txt } from '@/ui/kit';
 import { ScoreLines } from '@/ui/ScoreLines';
 
 /**
@@ -51,7 +51,7 @@ export default function ConfirmLink() {
 
   const shell = (children: React.ReactNode) => (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 28, paddingHorizontal: space.screen, paddingBottom: 40 }}>
-      <Txt style={{ fontFamily: fonts.display, fontSize: 18, letterSpacing: 0.5 }}>PADEL SCORE <Txt style={{ fontFamily: fonts.display, fontSize: 18, color: colors.cyan }}>//</Txt> IL</Txt>
+      <Logo size={18} />
       {children}
     </ScrollView>
   );

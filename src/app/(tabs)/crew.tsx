@@ -61,13 +61,11 @@ function StartOrJoin({ onDone, first }: { onDone: (crewId: string) => void; firs
   };
   return (
     <View style={{ paddingHorizontal: space.screen }}>
-      <SectionTitle title={first ? 'Join your crew' : 'Join another crew'} />
-      <View style={{ paddingHorizontal: 0 }}>
-        <TextInput value={code} onChangeText={setCode} placeholder="Invite code" placeholderTextColor={colors.muted} autoCapitalize="none" style={input} />
-        <Button title="Join" kind="secondary" disabled={busy || code.trim().length < 4} onPress={() => run(() => live.joinCrew(code))} style={{ marginTop: 8 }} />
-      </View>
+      <View style={{ marginTop: 30 }}><Display>{first ? 'Join your crew' : 'Join another crew'}</Display></View>
+      <TextInput value={code} onChangeText={setCode} placeholder="Invite code" placeholderTextColor={colors.muted} autoCapitalize="none" style={input} />
+      <Button title="Join" kind="secondary" disabled={busy || code.trim().length < 4} onPress={() => run(() => live.joinCrew(code))} style={{ marginTop: 8 }} />
       <View style={{ marginTop: 26 }}><Display>Start a crew</Display></View>
-      <Muted style={{ fontSize: 12, marginTop: 2 }}>The people you play with every week. You get a code to share in your WhatsApp group.</Muted>
+      <Muted style={{ fontSize: 12, marginTop: 2 }}>The people you play with every week. You get a link to share in your WhatsApp group.</Muted>
       <TextInput value={name} onChangeText={setName} placeholder="Crew name, e.g. Tuesday Night Crew" placeholderTextColor={colors.muted} style={input} />
       <TextInput value={club} onChangeText={setClub} placeholder="Home club (optional)" placeholderTextColor={colors.muted} style={input} />
       <Button title="Start crew" disabled={busy || name.trim().length < 2} onPress={() => run(() => live.createCrew(name, club))} style={{ marginTop: 8 }} />
@@ -168,7 +166,7 @@ export default function Crew() {
             <Hairline />
             <View style={{ paddingVertical: 16 }}>
               <Txt style={{ fontFamily: fonts.bodyBold }}>Grow the crew</Txt>
-              <Muted style={{ fontSize: 12 }}>Friends sign up, open Crew and enter the code <Txt style={{ fontFamily: fonts.mono, fontSize: 12, color: colors.text }}>{crew.inviteCode}</Txt></Muted>
+              <Muted style={{ fontSize: 12 }}>Send the link: one tap to join, and new players sign up on the way. Or give them the code <Txt style={{ fontFamily: fonts.mono, fontSize: 12, color: colors.text }}>{crew.inviteCode}</Txt></Muted>
               <Button title="Share to WhatsApp" style={{ marginTop: 12, backgroundColor: colors.whatsapp }} onPress={() => openWhatsApp(inviteMessage(crew))} />
             </View>
             <Hairline />

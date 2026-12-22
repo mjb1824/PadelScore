@@ -15,6 +15,11 @@ export const Label = ({ children, color = colors.muted }: { children: ReactNode;
   <RNText style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 1.5, color }}>{String(children).toUpperCase()}</RNText>
 );
 
+/** PADEL SCORE // IL */
+export const Logo = ({ size = 18, style }: { size?: number; style?: StyleProp<TextStyle> }) => (
+  <Txt style={[{ fontFamily: fonts.display, fontSize: size, lineHeight: size * 1.3, letterSpacing: 0.5 }, style]}>PADEL SCORE <Txt style={{ fontFamily: fonts.display, fontSize: size, lineHeight: size * 1.3, color: colors.cyan }}>//</Txt> IL</Txt>
+);
+
 export function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 30, marginBottom: 8, paddingHorizontal: space.screen }}>
