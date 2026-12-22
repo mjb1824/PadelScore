@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { Pressable, StyleProp, Text as RNText, TextStyle, View, ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 type TP = { children: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number };
@@ -39,7 +40,7 @@ export function Button({ title, onPress, kind = 'primary', disabled, style }: {
       style={({ pressed }) => [{
         height: 48, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18,
         backgroundColor: disabled ? colors.surface : primary ? colors.lime : 'transparent',
-        borderWidth: primary ? 0 : 1, borderColor: 'rgba(143,166,191,0.35)', opacity: pressed ? 0.8 : 1,
+        borderWidth: primary ? 0 : 1, borderColor: colors.outline, opacity: pressed ? 0.8 : 1,
       }, style]}
     >
       <Txt style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: disabled ? colors.muted : primary ? colors.onLime : colors.text }}>{title}</Txt>
@@ -60,3 +61,13 @@ export function Avatar({ initials, color = colors.muted, size = 34 }: { initials
 }
 
 export const delta = (d: number) => `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)}`;
+
+/** A screen before its data arrives: "Loading…", or what went wrong and a way to try again. */
+export function Waiting({ error, onRetry }: { error: string | null; onRetry: () => void }) {
+  const top = useSafeAreaInsets().top;
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: top + 40, paddingHorizontal: space.screen }}>
+      {error ? <><Txt style={{ color: colors.loss }}>{error}</Txt><Button title="Try again" kind="secondary" onPress={onRetry} style={{ marginTop: 12 }} /></> : <Muted>Loading…</Muted>}
+    </View>
+  );
+}

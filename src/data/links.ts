@@ -26,3 +26,6 @@ export function confirmMessage(m: MatchView, opts: { reminder?: boolean } = {}):
 export function openWhatsApp(text: string) {
   Linking.openURL(`https://wa.me/?text=${encodeURIComponent(text)}`).catch(() => {});
 }
+
+export const inviteMessage = (crew: { name: string; inviteCode: string }) =>
+  `Join ${crew.name} on Padel Score // IL: ${appUrl()}\nSign up, open Crew and enter the code ${crew.inviteCode}`;

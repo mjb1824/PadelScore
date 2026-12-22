@@ -4,6 +4,7 @@ import { Platform, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { setNextPath, takeNextPath, useSession } from '@/lib/session';
+import { safePath } from '@/lib/path';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Button, Muted, Txt } from '@/ui/kit';
@@ -34,7 +35,7 @@ export default function SignIn() {
       return;
     }
     const creds = { email: email.trim(), password };
-    const next = params.next?.startsWith('/') ? params.next : null;
+    const next = safePath(params.next);
     // A new player goes through first-run setup before the link; remember where to go back to.
     if (next) await setNextPath(next);
     const { error } = mode === 'up' ? await supabase.auth.signUp(creds) : await supabase.auth.signInWithPassword(creds);

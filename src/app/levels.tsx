@@ -6,19 +6,24 @@ import { SAMPLE_ME, sampleProfile } from '@/data/sampleViews';
 import { useLoad } from '@/data/useLoad';
 import { LEVELS, levelName, reliability, reliabilityLabel, SETTLED_AT } from '@/lib/levels';
 import { colors, fonts, space } from '@/theme/tokens';
-import { Display, Hairline, Label, Muted, SectionTitle, Txt } from '@/ui/kit';
+import { goBack } from '@/ui/goBack';
+import { Display, Hairline, Label, Muted, SectionTitle, Txt, Waiting } from '@/ui/kit';
 
-const loadMe = async () => (await live.loadProfile(await live.myId()))!;
+async function loadMe() {
+  const me = await live.loadProfile(await live.myId());
+  if (!me) throw new Error('Finish setting up your profile first.');
+  return me;
+}
 
 export default function Levels() {
   const top = useSafeAreaInsets().top;
-  const { data: me } = useLoad(loadMe, () => sampleProfile(SAMPLE_ME));
-  if (!me) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  const { data: me, error, reload } = useLoad(loadMe, () => sampleProfile(SAMPLE_ME));
+  if (!me) return <Waiting error={error} onRetry={reload} />;
   const mine = levelName(me.level);
   const ranges = ['0.5–1.9', '2.0–2.9', '3.0–3.9', '4.0–4.9', '5.0–5.9', '6.0–7.0'];
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 8, paddingBottom: 40 }}>
-      <Pressable onPress={() => router.back()} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: space.screen }}>
+      <Pressable onPress={goBack} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: space.screen }}>
         <Txt style={{ fontSize: 22 }}>‹</Txt><Display>How levels work</Display>
       </Pressable>
       <View style={{ paddingHorizontal: space.screen, marginTop: 18 }}>
@@ -48,7 +53,7 @@ export default function Levels() {
       <SectionTitle title="Level reliability" />
       <View style={{ paddingHorizontal: space.screen }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt style={{ color: colors.body }}>How sure we are of your level</Txt><Display style={{ color: colors.cyan }}>{reliability(me.rd)}%</Display></View>
-        <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(143,166,191,0.2)', marginTop: 8 }}><View style={{ width: `${reliability(me.rd)}%`, height: 6, borderRadius: 3, backgroundColor: colors.cyan }} /></View>
+        <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.track, marginTop: 8 }}><View style={{ width: `${reliability(me.rd)}%`, height: 6, borderRadius: 3, backgroundColor: colors.cyan }} /></View>
         <Muted style={{ fontSize: 12, marginTop: 6 }}>{reliabilityLabel(me.matches)} · {me.matches} matches. Settled at {SETTLED_AT}.</Muted>
         <Txt style={{ color: colors.body, marginTop: 12 }}>Every match makes it more certain. For your first 10 matches your level moves fast so it finds you quickly. Once you're settled, it moves slowly and one bad night won't sink it.</Txt>
       </View>

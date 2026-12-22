@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as live from '@/data/live';
@@ -33,7 +33,10 @@ export default function ConfirmLink() {
       setMine(found?.mySlot ? await live.loadMatch(found.id) : null);
     } catch (e) { setErr((e as Error).message); setM(null); }
   }, [code]);
-  useEffect(() => { if (ready) load(); }, [ready, session?.user.id, hasProfile, load]);
+  // Also when coming back from "Wrong score", so the page never offers to confirm a score that has changed.
+  const userId = session?.user.id;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => { if (ready) load(); }, [ready, userId, hasProfile, load]));
 
   const run = async (f: () => Promise<void>) => {
     setBusy(true); setErr(null);

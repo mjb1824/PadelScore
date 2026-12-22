@@ -3,6 +3,7 @@ import { createContext, ReactNode, useContext, useEffect, useState } from 'react
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { safePath } from './path';
 import { supabase } from './supabase';
 
 // On phones the email link opens padelscore://...#access_token=...&refresh_token=... ; turn it into a session.
@@ -26,7 +27,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refreshProfile = async () => {
     const { data: s } = await supabase.auth.getSession();
     if (!s.session) return setHasProfile(null);
-    const { data } = await supabase.from('players').select('id').eq('id', s.session.user.id).maybeSingle();
+    const { data, error } = await supabase.from('players').select('id').eq('id', s.session.user.id).maybeSingle();
+    // No answer isn't "no profile": a dropped connection must not send a player back to first-run setup.
+    if (error) return;
     setHasProfile(!!data);
   };
 
@@ -61,5 +64,5 @@ export const setNextPath = (path: string | null) => (path ? AsyncStorage.setItem
 export async function takeNextPath(): Promise<string | null> {
   const p = await AsyncStorage.getItem(NEXT_KEY).catch(() => null);
   if (p) await AsyncStorage.removeItem(NEXT_KEY).catch(() => {});
-  return p && p.startsWith('/') ? p : null;
+  return safePath(p);
 }

@@ -49,11 +49,12 @@ async function settleOne(id: string): Promise<{ match_id: string; result: string
       return { match_id: id, result: 'void' };
     }
     const ids = slots.map((s) => s.playerId);
-    const { data: cm } = await admin.from('crew_members').select('crew_id, player_id').in('player_id', ids.filter(Boolean) as string[]);
+    const { data: cm, error: e1 } = await admin.from('crew_members').select('crew_id, player_id').in('player_id', ids.filter(Boolean) as string[]);
+    if (e1) throw e1; // never confirm a match without its ranking points
     const members: Record<string, string[]> = {};
     for (const row of cm ?? []) (members[row.crew_id] ??= []).push(row.player_id);
     const payload = {
-      season: r.season, winner_team: r.winnerTeam, weight: r.weight, crews: crewsForMatch(ids, members),
+      season: r.season, winner_team: r.winnerTeam, weight: r.weight, crews: crewsForMatch(ids, members, data.kind),
       players: r.players.map((p) => ({
         slot: p.slot, player_id: p.playerId, level_before: p.levelBefore, level_after: p.levelAfter, rd_before: p.rdBefore, rd_after: p.rdAfter, points: p.points,
       })),
@@ -78,11 +79,15 @@ Deno.serve(async (req) => {
   const { data: mine, error } = await q;
   if (error) return json({ error: error.message }, 500);
   const ordered = [...(mine ?? [])].sort((a: any, b: any) => Date.parse(a.matches.played_at) - Date.parse(b.matches.played_at));
-  try {
-    const settled = [];
-    for (const m of ordered) settled.push(await settleOne(m.match_id));
-    return json({ settled });
-  } catch (e) {
-    return json({ error: (e as Error).message }, 500);
+  // One match that fails stays pending and doesn't hold up the others.
+  const settled: { match_id: string; result: string }[] = [];
+  for (const m of ordered) {
+    try {
+      settled.push(await settleOne(m.match_id));
+    } catch (e) {
+      console.error('settle-match', m.match_id, e);
+      settled.push({ match_id: m.match_id, result: 'error' });
+    }
   }
+  return json({ settled }, settled.some((s) => s.result === 'error') ? 500 : 200);
 });

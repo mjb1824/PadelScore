@@ -1,16 +1,18 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Share, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as live from '@/data/live';
 import { crew as sampleCrew } from '@/data/sample';
 import { SAMPLE_ME, sampleCrews } from '@/data/sampleViews';
+import { inviteMessage, openWhatsApp } from '@/data/links';
 import { dateLabel } from '@/data/models';
 import { useLoad } from '@/data/useLoad';
 import { disputeStage } from '@/lib/dispute';
+import { MIN_MATCHES_TO_RANK } from '@/lib/points';
 import { SetScore, setsText } from '@/lib/score';
 import { colors, fonts, space } from '@/theme/tokens';
-import { Avatar, Button, Display, Hairline, Label, Muted, SectionTitle, Txt } from '@/ui/kit';
+import { Avatar, Button, Display, Hairline, Label, Muted, SectionTitle, Txt, Waiting } from '@/ui/kit';
 
 async function load() {
   const [meId, crews, decisions] = await Promise.all([live.myId(), live.loadCrews(), live.disputesToDecide().catch(() => [])]);
@@ -79,11 +81,10 @@ export default function Crew() {
   const { data, error, reload, demo } = useLoad(load, () => ({ meId: SAMPLE_ME, crews: sampleCrews(), decisions: [] as live.Decision[] }));
   const [pick, setPick] = useState<string | null>(null);
 
-  if (!data) return <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: top + 40, paddingHorizontal: space.screen }}>{error ? <Txt style={{ color: colors.loss }}>{error}</Txt> : <Muted>Loading…</Muted>}</View>;
+  if (!data) return <Waiting error={error} onRetry={reload} />;
   const { meId, crews } = data;
   const decisions = data.decisions.filter((d) => disputeStage(d.disputedAt, new Date()).adminCanPick);
   const crew = crews.find((c) => c.id === pick) ?? crews[0];
-  const invite = () => crew && Share.share({ message: `Join ${crew.name} on Padel Score // IL. Sign up, open Crew and enter the code ${crew.inviteCode}` }).catch(() => {});
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: 40 }}>
@@ -125,13 +126,13 @@ export default function Crew() {
             <Muted style={{ fontSize: 12 }}>{crew.daysLeft} days left · </Muted>
             <Pressable onPress={() => router.push('/points')}><Txt style={{ fontSize: 12, color: colors.cyan }}>How points work</Txt></Pressable>
           </View>
-          {crew.ranking.length === 0 && <Muted style={{ paddingHorizontal: space.screen, marginTop: 4 }}>No one has 3 matches yet this month.</Muted>}
+          {crew.ranking.length === 0 && <Muted style={{ paddingHorizontal: space.screen, marginTop: 4 }}>No one has {MIN_MATCHES_TO_RANK} matches yet this month.</Muted>}
           {crew.ranking.map((r, i) => {
             const me = r.id === meId;
             return (
               <Pressable key={r.id} onPress={() => (me ? router.push('/profile') : router.push({ pathname: '/player/[id]', params: { id: r.id } }))}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: space.screen,
-                  backgroundColor: me ? 'rgba(212,255,58,0.06)' : 'transparent', borderLeftWidth: me ? 3 : 0, borderLeftColor: colors.lime }}>
+                  backgroundColor: me ? colors.limeTint : 'transparent', borderLeftWidth: me ? 3 : 0, borderLeftColor: colors.lime }}>
                 <View style={{ width: 22, alignItems: 'center' }}>
                   <Txt style={{ fontFamily: fonts.display, fontSize: 18, color: me ? colors.lime : colors.text }}>{i + 1}</Txt>
                   {r.move ? <Txt style={{ fontSize: 10, color: r.move > 0 ? colors.lime : colors.loss }}>{r.move > 0 ? '▲' : '▼'}{Math.abs(r.move)}</Txt> : null}
@@ -156,7 +157,7 @@ export default function Crew() {
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
                     <Avatar initials={r.initials} color={me ? colors.lime : colors.hairline} />
                     <Txt style={{ flex: 1, fontFamily: fonts.bodyBold, color: me ? colors.lime : colors.text }}>{me ? 'You' : r.name}</Txt>
-                    <Muted style={{ fontSize: 12 }}>{r.matches} of 3 matches</Muted>
+                    <Muted style={{ fontSize: 12 }}>{r.matches} of {MIN_MATCHES_TO_RANK} matches</Muted>
                   </Pressable>
                 );
               })}
@@ -168,7 +169,7 @@ export default function Crew() {
             <View style={{ paddingVertical: 16 }}>
               <Txt style={{ fontFamily: fonts.bodyBold }}>Grow the crew</Txt>
               <Muted style={{ fontSize: 12 }}>Friends sign up, open Crew and enter the code <Txt style={{ fontFamily: fonts.mono, fontSize: 12, color: colors.text }}>{crew.inviteCode}</Txt></Muted>
-              <Button title="Share to WhatsApp" style={{ marginTop: 12, backgroundColor: colors.whatsapp }} onPress={invite} />
+              <Button title="Share to WhatsApp" style={{ marginTop: 12, backgroundColor: colors.whatsapp }} onPress={() => openWhatsApp(inviteMessage(crew))} />
             </View>
             <Hairline />
           </View>

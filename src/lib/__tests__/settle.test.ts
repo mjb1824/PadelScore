@@ -68,7 +68,7 @@ describe('settling a match', () => {
 
 describe('crew ranking', () => {
   it('counts for a crew when 3 of 4 are members', () => {
-    expect(crewsForMatch(['a', 'b', 'c', null], { x: ['a', 'b', 'c'], y: ['a', 'b'] })).toEqual(['x']);
+    expect(crewsForMatch(['a', 'b', 'c', null], { x: ['a', 'b', 'c'], y: ['a', 'b'] }, 'competitive')).toEqual(['x']);
   });
   const pts = (id: string, ...p: number[]) => p.map((points) => ({ playerId: id, points }));
   it('orders by score, then fewer matches', () => {

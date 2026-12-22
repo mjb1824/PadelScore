@@ -43,7 +43,11 @@ export type MatchView = {
   sets: SetScore[]; // a = your team
   won: boolean;
   byName: string; // who logged it
-  waitingForMe: boolean; // pending, and nobody on my team has confirmed
+  waitingForMe: boolean; // pending, and my confirmation is needed
+  /** Pending, entered by my team and not yet confirmed by the other: we can still fix a typo. */
+  canCorrect?: boolean;
+  /** Pending, but confirmed by both teams or past 24 h: settle-match will count it. */
+  readyToSettle?: boolean;
   autoInHours: number | null;
   levelBefore?: number | null;
   levelAfter?: number | null;

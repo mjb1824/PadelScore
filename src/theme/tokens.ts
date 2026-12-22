@@ -12,6 +12,12 @@ export const colors = {
   loss: '#FF9F5A',
   whatsapp: '#25D366',
   hairline: 'rgba(143,166,191,0.16)',
+  track: 'rgba(143,166,191,0.2)', // behind progress bars
+  outline: 'rgba(143,166,191,0.35)', // secondary buttons, unselected chips
+  limeTint: 'rgba(212,255,58,0.08)', // your row, a picked answer
+  limeOutline: 'rgba(212,255,58,0.45)',
+  cyanTint: 'rgba(77,243,255,0.08)',
+  lossTint: 'rgba(255,159,90,0.10)',
 } as const;
 
 export const fonts = {

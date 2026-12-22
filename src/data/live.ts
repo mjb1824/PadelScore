@@ -1,7 +1,7 @@
 // Reads and writes against Supabase. Shapes come back as the screen models in ./models.
 import { crewRanking } from '@/lib/points';
 import { Duplicate, findDuplicate, recentPlayers as recentPlayersOf } from '@/lib/match';
-import { hoursToAuto, settleMatch, SettleSlot, SlotNo } from '@/lib/settle';
+import { hoursToAuto, needsConfirmFrom, settleMatch, SettleSlot, settleState, SlotNo } from '@/lib/settle';
 import { SetScore } from '@/lib/score';
 import { supabase } from '@/lib/supabase';
 import { ChartPoint, CrewView, dateLabel, initialsOf, MatchView, monthInfo, Person, Profile, RankRow, shortName } from './models';
@@ -41,15 +41,16 @@ function toView(m: MatchRow, me: string, now = new Date()): MatchView {
   }));
   const setsWon = sets.filter((s) => s.a > s.b).length;
   const logger = slots.find((s) => s.player_id === m.created_by);
-  const myTeamConfirmed = us.some((s) => s.confirmed);
+  const input = {
+    playedAt: m.played_at, createdAt: m.created_at, kind: m.kind,
+    slots: slots.map((s): SettleSlot => ({ slot: s.slot as SlotNo, playerId: s.player_id, level: Number(s.players?.level ?? 0), rd: Number(s.players?.rd ?? 1), confirmed: !!s.confirmed })),
+    sets: [...m.match_sets].sort((a, b) => a.set_no - b.set_no).map((s) => ({ a: s.games_team1, b: s.games_team2, superTiebreak: s.is_super_tiebreak })),
+  };
+  const pending = m.status === 'pending';
 
   let preview: MatchView['preview'] = null;
-  if (m.status === 'pending' && mine) {
-    const r = settleMatch({
-      playedAt: m.played_at, createdAt: m.created_at, kind: m.kind,
-      slots: slots.map((s): SettleSlot => ({ slot: s.slot as SlotNo, playerId: s.player_id, level: Number(s.players?.level ?? 0), rd: Number(s.players?.rd ?? 1), confirmed: !!s.confirmed })),
-      sets: [...m.match_sets].sort((a, b) => a.set_no - b.set_no).map((s) => ({ a: s.games_team1, b: s.games_team2, superTiebreak: s.is_super_tiebreak })),
-    });
+  if (pending && mine) {
+    const r = settleMatch(input);
     if (r.ok) { const p = r.players.find((x) => x.playerId === me)!; preview = { before: p.levelBefore, after: p.levelAfter }; }
   }
   const mySide = (v: { a: number; b: number; stb: boolean }[]): SetScore[] =>
@@ -61,8 +62,10 @@ function toView(m: MatchRow, me: string, now = new Date()): MatchView {
     us: [person(us[0]!), person(us[1]!)], them: [person(them[0]!), person(them[1]!)], sets,
     won: m.winner_team ? m.winner_team === myTeam : setsWon >= 2,
     byName: logger?.player_id === me ? 'you' : shortName(logger?.players?.display_name ?? 'someone'),
-    waitingForMe: m.status === 'pending' && !myTeamConfirmed,
-    autoInHours: m.status === 'pending' ? hoursToAuto({ playedAt: m.played_at, createdAt: m.created_at }, now) : null,
+    waitingForMe: pending && needsConfirmFrom(input, me),
+    canCorrect: pending && us.some((s) => s.player_id === m.created_by) && !them.some((s) => s.confirmed),
+    readyToSettle: pending && settleState(input, now) !== 'waiting',
+    autoInHours: pending ? hoursToAuto(input, now) : null,
     levelBefore: mine?.level_before != null ? Number(mine.level_before) : null,
     levelAfter: mine?.level_after != null ? Number(mine.level_after) : null,
     preview, weight: m.weight,
@@ -170,6 +173,7 @@ export async function disputesToDecide(): Promise<Decision[]> {
 }
 export async function adminPickScore(id: string, team: 1 | 2) {
   fail((await supabase.rpc('admin_pick_score', { m: id, p_team: team })).error);
+  await settleMine(id); // counts it now if I played in it; otherwise when one of the four opens Home
 }
 
 export type LinkMatch = {
@@ -265,21 +269,22 @@ export async function loadCrews(): Promise<CrewView[]> {
   const { data: mine, error } = await supabase.from('crew_members').select('crew_id, crews(id, name, club, invite_code)').eq('player_id', me);
   fail(error);
   const { month, daysLeft, season } = monthInfo();
-  const out: CrewView[] = [];
-  for (const row of (mine ?? []) as unknown as { crew_id: string; crews: { id: string; name: string; club: string | null; invite_code: string } }[]) {
-    const [{ data: members }, { data: pts }] = await Promise.all([
+  const rows = (mine ?? []) as unknown as { crew_id: string; crews: { id: string; name: string; club: string | null; invite_code: string } }[];
+  return Promise.all(rows.map(async (row): Promise<CrewView> => {
+    const [members, pts] = await Promise.all([
       supabase.from('crew_members').select('player_id, players(display_name, level)').eq('crew_id', row.crew_id),
       supabase.from('ranking_points').select('player_id, points').eq('crew_id', row.crew_id).eq('season', season),
     ]);
-    const ms = (members ?? []) as unknown as { player_id: string; players: { display_name: string; level: number } }[];
-    const { ranked, notYet: waiting } = crewRanking((pts ?? []).map((p) => ({ playerId: p.player_id, points: Number(p.points) })), ms.map((m) => m.player_id));
-    const rows = (list: typeof ranked): RankRow[] => list.flatMap((r) => {
-        const m = ms.find((x) => x.player_id === r.playerId);
-        return m ? [{ id: r.playerId, name: m.players.display_name, initials: initialsOf(m.players.display_name), level: Number(m.players.level), points: r.score, matches: r.matches }] : [];
-      });
-    out.push({ id: row.crews.id, name: row.crews.name, club: row.crews.club, inviteCode: row.crews.invite_code, month, daysLeft, members: ms.length, ranking: rows(ranked), notYet: rows(waiting) });
-  }
-  return out;
+    // Say so if either fails, rather than showing an empty ranking.
+    fail(members.error); fail(pts.error);
+    const ms = members.data as unknown as { player_id: string; players: { display_name: string; level: number } }[];
+    const { ranked, notYet } = crewRanking((pts.data ?? []).map((p) => ({ playerId: p.player_id, points: Number(p.points) })), ms.map((m) => m.player_id));
+    const view = (list: typeof ranked): RankRow[] => list.flatMap((r) => {
+      const m = ms.find((x) => x.player_id === r.playerId);
+      return m ? [{ id: r.playerId, name: m.players.display_name, initials: initialsOf(m.players.display_name), level: Number(m.players.level), points: r.score, matches: r.matches }] : [];
+    });
+    return { id: row.crews.id, name: row.crews.name, club: row.crews.club, inviteCode: row.crews.invite_code, month, daysLeft, members: ms.length, ranking: view(ranked), notYet: view(notYet) };
+  }));
 }
 
 export async function createCrew(name: string, club: string): Promise<string> {

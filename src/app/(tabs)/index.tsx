@@ -10,9 +10,10 @@ import { useLoad } from '@/data/useLoad';
 import { disputeStage } from '@/lib/dispute';
 import { SetScore, setsText } from '@/lib/score';
 import { setHomeDot } from '@/lib/session';
+import { MIN_MATCHES_TO_RANK } from '@/lib/points';
 import { LEVELS, levelName, reliability } from '@/lib/levels';
 import { colors, fonts, space } from '@/theme/tokens';
-import { Avatar, Button, Card, delta, Hairline, Label, Muted, SectionTitle, Txt } from '@/ui/kit';
+import { Avatar, Button, Card, delta, Hairline, Label, Muted, SectionTitle, Txt, Waiting } from '@/ui/kit';
 import { LevelChart } from '@/ui/LevelChart';
 import { ScoreLines } from '@/ui/ScoreLines';
 
@@ -62,11 +63,18 @@ function DisputeBlock({ m, now, busy, onAgree, onFix }: { m: MatchView; now: Dat
 }
 
 async function loadHome() {
-  await live.settleMine(); // processes any match whose 24 h have passed
   const id = await live.myId();
-  const [me, chart, matches, crews] = await Promise.all([live.loadProfile(id), live.loadChart(id), live.loadMyMatches(5), live.loadCrews()]);
-  setHomeDot(matches.pending.filter((m) => m.waitingForMe || m.status === 'disputed').length);
-  return { me: me!, chart, ...matches, crews };
+  const all = () => Promise.all([live.loadProfile(id), live.loadChart(id), live.loadMyMatches(5), live.loadCrews()]);
+  let loaded = await all();
+  // A match that's confirmed or past its 24 h gets counted here, then the new levels are read. Usually there's none.
+  if (loaded[2].pending.some((m) => m.readyToSettle)) { await live.settleMine(); loaded = await all(); }
+  const [me, chart, matches, crews] = loaded;
+  if (!me) throw new Error('Finish setting up your profile first.');
+  const forMe = (m: MatchView) => m.waitingForMe || m.status === 'disputed';
+  setHomeDot(matches.pending.filter(forMe).length);
+  // What needs me first, then what waits for others.
+  const pending = [...matches.pending.filter(forMe), ...matches.pending.filter((m) => !forMe(m))];
+  return { me, chart, pending, recent: matches.recent, crews };
 }
 const sampleHome = () => ({ me: sampleProfile(SAMPLE_ME), chart: sampleChart(), ...sampleMatches(), crews: sampleCrews() });
 
@@ -76,13 +84,7 @@ export default function Home() {
   const [busy, setBusy] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
 
-  if (!data) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: top + 40, paddingHorizontal: space.screen }}>
-        {error ? <><Txt style={{ color: colors.loss }}>{error}</Txt><Button title="Try again" kind="secondary" onPress={reload} style={{ marginTop: 12 }} /></> : <Muted>Loading…</Muted>}
-      </View>
-    );
-  }
+  if (!data) return <Waiting error={error} onRetry={reload} />;
   const { me, chart, pending, recent, crews } = data;
   const meId = demo ? SAMPLE_ME : me.id;
   const last = recent[0];
@@ -92,6 +94,7 @@ export default function Home() {
 
   const crew = crews[0];
   const myRank = crew ? crew.ranking.findIndex((r) => r.id === meId) : -1;
+  const missing = (n: number) => MIN_MATCHES_TO_RANK - n;
   const above = myRank > 0 ? crew!.ranking[myRank - 1] : undefined;
   const waiting = crew && myRank < 0 ? crew.notYet.find((r) => r.id === meId) : undefined;
 
@@ -179,9 +182,12 @@ export default function Home() {
                   <Button title="Wrong score" kind="secondary" disabled={busy === m.id} style={{ flex: 1 }} onPress={() => fixScore(m)} />
                 </View>
               ) : (
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, gap: 10 }}>
-                  <Muted style={{ fontSize: 12, flex: 1 }}>Waiting for {m.them.filter((p) => p.id).map((p) => p.short).join(' or ')} to confirm.</Muted>
-                  {!demo && m.shareCode && <Pressable onPress={() => openWhatsApp(confirmMessage(m, { reminder: true }))} hitSlop={8}><Txt style={{ color: colors.cyan, fontSize: 13 }}>Nudge on WhatsApp</Txt></Pressable>}
+                <View style={{ marginTop: 8, gap: 10 }}>
+                  <Muted style={{ fontSize: 12 }}>Waiting for {m.them.filter((p) => p.id).map((p) => p.short).join(' or ')} to confirm.</Muted>
+                  <View style={{ flexDirection: 'row', gap: 20 }}>
+                    {!demo && m.shareCode && <Pressable onPress={() => openWhatsApp(confirmMessage(m, { reminder: true }))} hitSlop={8}><Txt style={{ color: colors.cyan, fontSize: 13 }}>Nudge on WhatsApp</Txt></Pressable>}
+                    {m.canCorrect && <Pressable onPress={() => fixScore(m)} hitSlop={8}><Txt style={{ color: colors.cyan, fontSize: 13 }}>Fix the score</Txt></Pressable>}
+                  </View>
                 </View>
               )}
             </>
@@ -218,7 +224,7 @@ export default function Home() {
               {[
                 [myRank >= 0 ? `#${myRank + 1}` : '–', crew.month],
                 [String(myRank >= 0 ? crew.ranking[myRank]!.points : waiting?.points ?? 0), 'points'],
-                waiting ? [String(3 - waiting.matches), `more match${3 - waiting.matches === 1 ? '' : 'es'} to be ranked`]
+                waiting ? [String(missing(waiting.matches)), `more match${missing(waiting.matches) === 1 ? '' : 'es'} to be ranked`]
                   : above ? [String(Math.round((above.points - crew.ranking[myRank]!.points) * 10) / 10), `behind ${above.name.split(' ')[0]} (#${myRank})`] : [myRank === 0 ? 'Top' : '–', myRank === 0 ? 'of the crew' : ''],
               ].map(([v, l], i) => (
                 <View key={i} style={{ flex: 1 }}>

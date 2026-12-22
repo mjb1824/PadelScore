@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { monthInfo } from '@/data/models';
 import { BEST_OF, lossPoints, MIN_MATCHES_TO_RANK, PLAY_BONUS_MAX, winPoints } from '@/lib/points';
 import { colors, fonts, space } from '@/theme/tokens';
+import { goBack } from '@/ui/goBack';
 import { Display, Hairline, Label, Muted, SectionTitle, Txt } from '@/ui/kit';
 
 /** How the monthly crew ranking works, moved off the Crew screen (review, 19 Dec). Numbers come from src/lib/points. */
@@ -19,7 +20,7 @@ export default function Points() {
   ];
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 8, paddingBottom: 40 }}>
-      <Pressable onPress={() => router.back()} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: space.screen }}>
+      <Pressable onPress={goBack} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingHorizontal: space.screen }}>
         <Txt style={{ fontSize: 22 }}>‹</Txt><Display>How points work</Display>
       </Pressable>
       <View style={{ paddingHorizontal: space.screen, marginTop: 18 }}>

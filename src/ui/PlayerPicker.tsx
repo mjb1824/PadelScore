@@ -55,7 +55,7 @@ export function PlayerPicker({ visible, exclude, onPick, onClose }: { visible: b
           <View style={{ marginTop: 16, gap: 10 }}>
             <TextInput value={gName} onChangeText={setGName} placeholder="Name" placeholderTextColor={colors.muted} style={input} autoFocus />
             <TextInput value={gPhone} onChangeText={setGPhone} placeholder="Phone (optional)" placeholderTextColor={colors.muted} keyboardType="phone-pad" style={input} />
-            <Muted style={{ fontSize: 12 }}>The match counts at half weight until they join and claim it. They can't confirm scores.</Muted>
+            <Muted style={{ fontSize: 12 }}>The match counts at half weight unless they join and claim it, from the link you send, before it's confirmed.</Muted>
             <Button title="Add" disabled={gName.trim().length < 2} onPress={() => onPick({ guestName: gName.trim(), guestPhone: gPhone.trim() || undefined })} />
             <Pressable onPress={() => setGuest(false)}><Txt style={{ color: colors.cyan }}>Search the app instead</Txt></Pressable>
           </View>

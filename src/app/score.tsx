@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as live from '@/data/live';
@@ -12,6 +12,7 @@ import { swapPartners } from '@/lib/match';
 import { checkMatch, checkSet, SetScore, setsText, typeDigit } from '@/lib/score';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Avatar, Button, delta, Display, Hairline, Label, Muted, Txt } from '@/ui/kit';
+import { goBack } from '@/ui/goBack';
 import { ScoreLines } from '@/ui/ScoreLines';
 import { PlayerPicker } from '@/ui/PlayerPicker';
 
@@ -19,6 +20,7 @@ type Cell = { set: number; side: 'a' | 'b' };
 type Slot = live.Pick | null;
 const nameOf = (p: live.Pick) => ('id' in p ? p.name : p.guestName);
 const pickOf = (p: Person): live.Pick => (p.id ? { id: p.id, name: p.name, level: p.level ?? 0, rd: p.rd ?? 1 } : { guestName: p.name });
+const prevCell = (c: Cell): Cell => (c.side === 'b' ? { set: c.set, side: 'a' } : { set: Math.max(0, c.set - 1), side: c.set === 0 ? 'a' : 'b' });
 const nextCell = (c: Cell): Cell => (c.side === 'a' ? { set: c.set, side: 'b' } : { set: Math.min(2, c.set + 1), side: 'a' });
 const sp = (id: string): live.Pick => ({ id, name: samplePlayers[id]!.name, level: samplePlayers[id]!.level, rd: samplePlayers[id]!.rd });
 
@@ -85,12 +87,12 @@ export default function EnterScore() {
   }, [demo, fix]);
 
   const sets: SetScore[] = useMemo(() => vals.map((v, i) => ({ a: v[0] === '' ? NaN : +v[0], b: v[1] === '' ? NaN : +v[1], superTiebreak: i === 2 && stb })), [vals, stb]);
-  const filled = sets.filter((s, i) => !(isNaN(s.a) && isNaN(s.b)) || i < 2);
-  const setErr = sets.map((s, i) => (!isNaN(s.a) && !isNaN(s.b) ? (checkSet(s).ok ? null : `Set ${i + 1}`) : null));
-  const firstErr = sets.findIndex((s) => !isNaN(s.a) && !isNaN(s.b) && !checkSet(s).ok);
-  const two = sets.slice(0, 2).every((s) => checkSet(s).ok);
-  const needThird = two && checkSet(sets[0]).ok && (checkSet(sets[0]) as any).winner !== (checkSet(sets[1]) as any).winner;
+  const [set1, set2] = [checkSet(sets[0]!), checkSet(sets[1]!)];
+  const needThird = set1.ok && set2.ok && set1.winner !== set2.winner;
   const used = needThird ? sets : sets.slice(0, 2);
+  const checks = used.map((s) => (isNaN(s.a) || isNaN(s.b) ? null : checkSet(s)));
+  const firstErr = checks.findIndex((c) => c && !c.ok);
+  const badSet = checks[firstErr];
   const match = checkMatch(used);
   const full = slots.every(Boolean);
   const picked = slots.map((p, i) => ({ slot: (i + 1) as SlotNo, playerId: p && 'id' in p ? p.id : null }));
@@ -102,6 +104,9 @@ export default function EnterScore() {
   const preview = settled && settled.ok ? { me: settled.players[0]!, chance: settled.expectedTeam1, weight: settled.weight } : null;
   const opponents = slots.slice(2).filter((p): p is live.Pick => !!p && 'id' in p).map((p) => nameOf(p).split(' ')[0]);
   const ready = match.ok && teamsValid;
+  // The Send button sits below the fold on most phones: bring it above the keypad once the score is complete.
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => { if (ready) setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [ready]);
 
   const playedAt = () => new Date(Date.now() - day * 86400000);
   const run = async (f: () => Promise<void>) => {
@@ -114,12 +119,12 @@ export default function EnterScore() {
   });
   const send = async () => {
     if (!ready) return;
-    if (demo) return router.back();
+    if (demo) return goBack();
     if (fixing) {
       return run(async () => {
         const r = await live.disputeMatch(fixing.id, used, fixing.myTeam ?? 1);
         if (r === 'agreed') router.replace({ pathname: '/result', params: { id: fixing.id } });
-        else router.back();
+        else goBack();
       });
     }
     // Already entered (by the other team, or by me)? Offer to confirm it instead of counting it twice.
@@ -135,13 +140,20 @@ export default function EnterScore() {
   });
   const mineIsRight = (m: MatchView) => run(async () => {
     await live.disputeMatch(m.id, used, m.myTeam ?? 1);
-    router.back();
+    goBack();
   });
 
   const press = (k: string) => {
     const n = vals.map((r) => [...r]);
     const i = cur.side === 'a' ? 0 : 1;
-    if (k === 'del') { n[cur.set]![i] = n[cur.set]![i]!.slice(0, -1); setVals(n); return; }
+    if (k === 'del') {
+      // The cursor jumps on after each score, so Delete in an empty box removes the one just typed.
+      const at = n[cur.set]![i] === '' ? prevCell(cur) : cur;
+      const j = at.side === 'a' ? 0 : 1;
+      n[at.set]![j] = n[at.set]![j]!.slice(0, -1);
+      setCur(at); setVals(n);
+      return;
+    }
     // One digit per box, except a 1 that could start 10, 11 or 12 (src/lib/score typeDigit).
     const type = (c: Cell, key: string): Cell => {
       const j = c.side === 'a' ? 0 : 1;
@@ -164,8 +176,8 @@ export default function EnterScore() {
     const bad = done && !ok;
     return (
       <Pressable key={side + i} onPress={() => setCur({ set: i, side })}
-        style={{ flex: 1, height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: bad ? 'rgba(255,159,90,0.10)' : colors.surface,
-          borderWidth: 1.5, borderColor: bad ? colors.loss : focus ? colors.text : won ? color : 'rgba(143,166,191,0.25)', opacity: i === 2 && !needThird ? 0.35 : 1 }}>
+        style={{ flex: 1, height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: bad ? colors.lossTint : colors.surface,
+          borderWidth: 1.5, borderColor: bad ? colors.loss : focus ? colors.text : won ? color : colors.outline, opacity: i === 2 && !needThird ? 0.35 : 1 }}>
         <Txt style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: bad ? colors.loss : v ? color : colors.muted }}>{v}</Txt>
       </Pressable>
     );
@@ -181,7 +193,7 @@ export default function EnterScore() {
         <Muted style={{ marginTop: 6 }}>Send them the link on WhatsApp. One tap confirms it, and they can sign up on the way if they're not on the app yet. With no reply it counts after 24 h.</Muted>
         <View style={{ marginTop: 18 }}><ScoreLines top={teamLabel(sent.us, meId)} bottom={teamLabel(sent.them)} sets={sent.sets} /></View>
         <Button title="Send on WhatsApp" style={{ marginTop: 24, height: 52, backgroundColor: colors.whatsapp }} onPress={() => openWhatsApp(confirmMessage(sent))} />
-        <Button title="Done" kind="secondary" style={{ marginTop: 10 }} onPress={() => router.back()} />
+        <Button title="Done" kind="secondary" style={{ marginTop: 10 }} onPress={goBack} />
       </View>
     );
   }
@@ -218,10 +230,10 @@ export default function EnterScore() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: top + 12, paddingHorizontal: space.screen, paddingBottom: 20 }}>
+      <ScrollView ref={scroll} contentContainerStyle={{ paddingTop: top + 12, paddingHorizontal: space.screen, paddingBottom: 20 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <Display style={{ fontSize: 24 }}>{fix ? 'The right score' : 'Enter score'}</Display>
-          <Pressable onPress={() => router.back()} hitSlop={12}><Txt style={{ fontSize: 22 }}>✕</Txt></Pressable>
+          <Pressable onPress={goBack} hitSlop={12}><Txt style={{ fontSize: 22 }}>✕</Txt></Pressable>
         </View>
         {fixing && (
           <Muted style={{ marginTop: 6 }}>
@@ -270,15 +282,15 @@ export default function EnterScore() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
             <Muted>One set each, so set 3 is:</Muted>
             {[['Full set', false], ['Super tie-break', true]].map(([l, v]) => (
-              <Pressable key={String(l)} onPress={() => setStb(v as boolean)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: stb === v ? colors.cyan : 'transparent', borderWidth: 1, borderColor: 'rgba(143,166,191,0.35)' }}>
+              <Pressable key={String(l)} onPress={() => setStb(v as boolean)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: stb === v ? colors.cyan : 'transparent', borderWidth: 1, borderColor: colors.outline }}>
                 <Txt style={{ fontSize: 12, color: stb === v ? colors.bg : colors.text }}>{String(l)}</Txt>
               </Pressable>
             ))}
           </View>
         )}
-        {firstErr >= 0 && (
-          <View style={{ marginTop: 14, padding: 12, borderRadius: 12, backgroundColor: 'rgba(255,159,90,0.10)' }}>
-            <Txt style={{ color: colors.loss }}>{(checkMatch(sets.slice(0, firstErr + 1).map((s, i) => i < firstErr ? { a: 6, b: 0 } : s)) as any).message ?? ''}</Txt>
+        {badSet && !badSet.ok && (
+          <View style={{ marginTop: 14, padding: 12, borderRadius: 12, backgroundColor: colors.lossTint }}>
+            <Txt style={{ color: colors.loss }}>{`Set ${firstErr + 1}: ${badSet.message}`}</Txt>
           </View>
         )}
         {match.ok && (

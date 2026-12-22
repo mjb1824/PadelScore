@@ -33,6 +33,10 @@ export function teamsOk(slots: { slot: number; playerId: string | null }[]): boo
 
 export type SettleState = 'ready' | 'auto' | 'waiting';
 
+/** Entered more than 7 days after it was played: every registered player confirms, and it's never automatic. */
+const isLate = (m: Pick<SettleInput, 'playedAt' | 'createdAt'>) =>
+  Date.parse(m.createdAt) - Date.parse(m.playedAt) > LATE_ENTRY_DAYS * 24 * HOUR;
+
 /**
  * A match validates once one registered player from each team has confirmed (the logger counts for their team),
  * or 24 h after it was logged with no reply. A match entered more than 7 days after it was played needs every
@@ -40,16 +44,22 @@ export type SettleState = 'ready' | 'auto' | 'waiting';
  */
 export function settleState(m: Pick<SettleInput, 'playedAt' | 'createdAt' | 'slots'>, now: Date): SettleState {
   const reg = m.slots.filter((s) => s.playerId);
-  const late = Date.parse(m.createdAt) - Date.parse(m.playedAt) > LATE_ENTRY_DAYS * 24 * HOUR;
-  if (late) return reg.every((s) => s.confirmed) ? 'ready' : 'waiting';
+  if (isLate(m)) return reg.every((s) => s.confirmed) ? 'ready' : 'waiting';
   const both = [1, 2].every((t) => reg.some((s) => teamOf(s.slot) === t && s.confirmed));
   if (both) return 'ready';
   return now.getTime() - Date.parse(m.createdAt) >= AUTO_AFTER_HOURS * HOUR ? 'auto' : 'waiting';
 }
 
+/** Does this pending match need this player's confirmation? One per team is enough, except for a late entry. */
+export function needsConfirmFrom(m: Pick<SettleInput, 'playedAt' | 'createdAt' | 'slots'>, playerId: string): boolean {
+  const mine = m.slots.find((s) => s.playerId === playerId);
+  if (!mine || mine.confirmed) return false;
+  return isLate(m) || !m.slots.some((s) => teamOf(s.slot) === teamOf(mine.slot) && s.confirmed);
+}
+
 /** Hours left before a pending match is processed on its own, or null if it never will be. */
 export function hoursToAuto(m: Pick<SettleInput, 'playedAt' | 'createdAt'>, now: Date): number | null {
-  if (Date.parse(m.createdAt) - Date.parse(m.playedAt) > LATE_ENTRY_DAYS * 24 * HOUR) return null;
+  if (isLate(m)) return null;
   return Math.max(0, Math.ceil((Date.parse(m.createdAt) + AUTO_AFTER_HOURS * HOUR - now.getTime()) / HOUR));
 }
 
@@ -113,8 +123,12 @@ export function settleMatch(m: SettleInput): Settled {
   };
 }
 
-/** Crews whose ranking the match counts for: at least 3 of the 4 players are members. */
-export function crewsForMatch(playerIds: (string | null)[], members: Record<string, string[]>): string[] {
+/**
+ * Crews whose ranking the match counts for: at least 3 of the 4 players are members. A friendly counts for none,
+ * so it earns no attendance point and doesn't help anyone reach the 3 matches needed to be ranked.
+ */
+export function crewsForMatch(playerIds: (string | null)[], members: Record<string, string[]>, kind: SettleInput['kind']): string[] {
+  if (kind === 'friendly') return [];
   return Object.entries(members)
     .filter(([, ids]) => playerIds.filter((p) => p && ids.includes(p)).length >= 3)
     .map(([crewId]) => crewId);
