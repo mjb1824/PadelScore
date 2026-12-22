@@ -5,7 +5,6 @@ export function winPoints(oppAvgLevel: number, winChance: number): number {
 export function lossPoints(wonASet: boolean): number {
   return wonASet ? 3 : 0;
 }
-export type MatchPoints = { points: number };
 /** Apply friendly (0) and guest (half) rules. */
 export function matchPoints(base: number, opts: { friendly?: boolean; guest?: boolean } = {}): number {
   if (opts.friendly) return 0;

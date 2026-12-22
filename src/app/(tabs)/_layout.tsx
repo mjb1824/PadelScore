@@ -1,6 +1,10 @@
 import { Tabs, router } from 'expo-router';
 import { ColorValue, Pressable, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { useEffect } from 'react';
+import * as live from '@/data/live';
+import { sampleMatches } from '@/data/sampleViews';
+import { setHomeDot, useHomeDot, useSession } from '@/lib/session';
 import { colors } from '@/theme/tokens';
 
 const icon = (d: React.ReactNode) => ({ color }: { color: ColorValue }) => (
@@ -8,6 +12,17 @@ const icon = (d: React.ReactNode) => ({ color }: { color: ColorValue }) => (
 );
 
 export default function TabsLayout() {
+  // A dot on Home instead of an Alerts tab: matches to confirm, or disputes to settle.
+  const dot = useHomeDot();
+  const { session, demo } = useSession();
+  useEffect(() => {
+    if (demo) return setHomeDot(sampleMatches().pending.filter((m) => m.waitingForMe).length);
+    if (!session) return setHomeDot(0);
+    const check = () => live.countWaiting().then(setHomeDot).catch(() => {});
+    check();
+    const t = setInterval(check, 120_000);
+    return () => clearInterval(t);
+  }, [session, demo]);
   return (
     <Tabs
       screenOptions={{
@@ -19,8 +34,12 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon(<Path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />) }} />
-      <Tabs.Screen name="crew" options={{ title: 'Crew', tabBarIcon: icon(<><Circle cx={9} cy={8} r={3.5} /><Circle cx={17} cy={9} r={2.5} /><Path d="M3 20c0-3.5 3-5.5 6-5.5s6 2 6 5.5M15 14.5c3 0 6 1.5 6 4.5" /></>) }} />
+      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: ({ color }) => (
+        <View>
+          {icon(<Path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />)({ color })}
+          {dot > 0 && <View accessibilityLabel={`${dot} waiting for you`} style={{ position: 'absolute', top: -1, right: -3, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.lime, borderWidth: 1.5, borderColor: colors.bg }} />}
+        </View>
+      ) }} />
       <Tabs.Screen
         name="plus"
         options={{
@@ -35,7 +54,7 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="alerts" options={{ title: 'Alerts', tabBarIcon: icon(<><Path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><Path d="M10 20a2 2 0 0 0 4 0" /></>) }} />
+      <Tabs.Screen name="crew" options={{ title: 'Crew', tabBarIcon: icon(<><Circle cx={9} cy={8} r={3.5} /><Circle cx={17} cy={9} r={2.5} /><Path d="M3 20c0-3.5 3-5.5 6-5.5s6 2 6 5.5M15 14.5c3 0 6 1.5 6 4.5" /></>) }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon(<><Circle cx={12} cy={8} r={4} /><Path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></>) }} />
     </Tabs>
   );

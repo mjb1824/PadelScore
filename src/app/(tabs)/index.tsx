@@ -5,18 +5,76 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as live from '@/data/live';
 import { MatchView, teamLabel } from '@/data/models';
 import { SAMPLE_ME, sampleChart, sampleCrews, sampleMatches, sampleProfile } from '@/data/sampleViews';
+import { confirmMessage, openWhatsApp } from '@/data/links';
 import { useLoad } from '@/data/useLoad';
+import { disputeStage } from '@/lib/dispute';
+import { SetScore, setsText } from '@/lib/score';
+import { setHomeDot } from '@/lib/session';
+import { MIN_MATCHES_TO_RANK } from '@/lib/points';
 import { LEVELS, levelName, reliability } from '@/lib/levels';
 import { colors, fonts, space } from '@/theme/tokens';
-import { Avatar, Button, Card, delta, Hairline, Label, Muted, SectionTitle, Txt } from '@/ui/kit';
+import { Avatar, Button, Card, delta, Hairline, Label, Muted, SectionTitle, Txt, Waiting } from '@/ui/kit';
 import { LevelChart } from '@/ui/LevelChart';
 import { ScoreLines } from '@/ui/ScoreLines';
 
+/** Both scores side by side, and what happens next. Nothing counts until the teams agree. */
+function DisputeBlock({ m, now, busy, onAgree, onFix }: { m: MatchView; now: Date; busy: boolean; onAgree: () => void; onFix: () => void }) {
+  const v = m.versions;
+  const stage = m.disputedAt ? disputeStage(m.disputedAt, now) : null;
+  if (!v?.theirs) {
+    // A match put on hold before scores could be corrected: either team can now say what it was.
+    return (
+      <>
+        <Muted style={{ marginTop: 10 }}>On hold: someone said the score is wrong. Enter the right score so the match can count.</Muted>
+        <Button title="Enter the right score" kind="secondary" style={{ marginTop: 12 }} onPress={onFix} />
+      </>
+    );
+  }
+  const line = (label: string, sets: SetScore[] | null) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
+      <Muted>{label}</Muted><Txt style={{ fontFamily: fonts.bodyBold }}>{sets ? setsText(sets) : '–'}</Txt>
+    </View>
+  );
+  return (
+    <>
+      <Txt style={{ marginTop: 10, color: colors.loss }}>The scores don't match. Nothing counts until you agree.</Txt>
+      <View style={{ marginTop: 6 }}>
+        {line('Your team', v.mine)}
+        <Hairline />
+        {line(v.theirName, v.theirs)}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+        <Button title={busy ? '…' : 'Theirs is right'} disabled={busy} style={{ flex: 1 }} onPress={onAgree} />
+        <Button title="Fix ours" kind="secondary" disabled={busy} style={{ flex: 1 }} onPress={onFix} />
+      </View>
+      {stage && (
+        <Muted style={{ fontSize: 12, marginTop: 10 }}>
+          {stage.adminCanPick ? 'Your crew admin can now pick the right score.'
+            : `${stage.reminders > 0 ? 'Reminder: still not agreed. ' : ''}If you can't agree, your crew admin picks the score in ${stage.hoursToAdmin} h.`}
+        </Muted>
+      )}
+      {m.shareCode && (
+        <Pressable onPress={() => openWhatsApp(confirmMessage(m))} hitSlop={8} style={{ marginTop: 8 }}>
+          <Txt style={{ color: colors.cyan, fontSize: 13 }}>Message them on WhatsApp</Txt>
+        </Pressable>
+      )}
+    </>
+  );
+}
+
 async function loadHome() {
-  await live.settleMine(); // processes any match whose 24 h have passed
   const id = await live.myId();
-  const [me, chart, matches, crews] = await Promise.all([live.loadProfile(id), live.loadChart(id), live.loadMyMatches(5), live.loadCrews()]);
-  return { me: me!, chart, ...matches, crews };
+  const all = () => Promise.all([live.loadProfile(id), live.loadChart(id), live.loadMyMatches(5), live.loadCrews()]);
+  let loaded = await all();
+  // A match that's confirmed or past its 24 h gets counted here, then the new levels are read. Usually there's none.
+  if (loaded[2].pending.some((m) => m.readyToSettle)) { await live.settleMine(); loaded = await all(); }
+  const [me, chart, matches, crews] = loaded;
+  if (!me) throw new Error('Finish setting up your profile first.');
+  const forMe = (m: MatchView) => m.waitingForMe || m.status === 'disputed';
+  setHomeDot(matches.pending.filter(forMe).length);
+  // What needs me first, then what waits for others.
+  const pending = [...matches.pending.filter(forMe), ...matches.pending.filter((m) => !forMe(m))];
+  return { me, chart, pending, recent: matches.recent, crews };
 }
 const sampleHome = () => ({ me: sampleProfile(SAMPLE_ME), chart: sampleChart(), ...sampleMatches(), crews: sampleCrews() });
 
@@ -26,13 +84,7 @@ export default function Home() {
   const [busy, setBusy] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
 
-  if (!data) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: top + 40, paddingHorizontal: space.screen }}>
-        {error ? <><Txt style={{ color: colors.loss }}>{error}</Txt><Button title="Try again" kind="secondary" onPress={reload} style={{ marginTop: 12 }} /></> : <Muted>Loading…</Muted>}
-      </View>
-    );
-  }
+  if (!data) return <Waiting error={error} onRetry={reload} />;
   const { me, chart, pending, recent, crews } = data;
   const meId = demo ? SAMPLE_ME : me.id;
   const last = recent[0];
@@ -42,19 +94,22 @@ export default function Home() {
 
   const crew = crews[0];
   const myRank = crew ? crew.ranking.findIndex((r) => r.id === meId) : -1;
+  const missing = (n: number) => MIN_MATCHES_TO_RANK - n;
   const above = myRank > 0 ? crew!.ranking[myRank - 1] : undefined;
   const waiting = crew && myRank < 0 ? crew.notYet.find((r) => r.id === meId) : undefined;
 
-  const act = async (m: MatchView, what: 'confirm' | 'dispute') => {
+  const act = async (m: MatchView, what: 'confirm' | 'agree') => {
     setActionErr(null);
-    if (demo) return what === 'confirm' ? router.push('/result') : undefined;
+    if (demo) return router.push('/result');
     setBusy(m.id);
     try {
-      if (what === 'confirm') { await live.confirmMatch(m.id); router.push({ pathname: '/result', params: { id: m.id } }); }
-      else await live.disputeMatch(m.id);
+      if (what === 'confirm') await live.confirmMatch(m.id); else await live.agreeScore(m.id);
+      router.push({ pathname: '/result', params: { id: m.id } });
       await reload();
     } catch (e) { setActionErr((e as Error).message); } finally { setBusy(null); }
   };
+  const fixScore = (m: MatchView) => (demo ? undefined : router.push({ pathname: '/score', params: { fix: m.id } }));
+  const now = new Date();
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: 40 }}>
@@ -103,7 +158,7 @@ export default function Home() {
         <Button title="+ Enter a score" onPress={() => router.push('/score')} style={{ height: 52 }} />
       </View>
 
-      {pending.length > 0 && <SectionTitle title={pending.some((m) => m.waitingForMe) ? 'Waiting for you' : 'Waiting to be confirmed'} />}
+      {pending.length > 0 && <SectionTitle title={pending.some((m) => m.waitingForMe || m.status === 'disputed') ? 'Waiting for you' : 'Waiting to be confirmed'} />}
       {actionErr && <Txt style={{ color: colors.loss, paddingHorizontal: space.screen, marginBottom: 8 }}>{actionErr}</Txt>}
       {pending.map((m) => (
         <Card key={m.id} style={{ marginBottom: 10 }}>
@@ -113,7 +168,7 @@ export default function Home() {
           </View>
           <View style={{ marginTop: 10 }}><ScoreLines top={teamLabel(m.us, meId)} bottom={teamLabel(m.them, meId)} sets={m.sets} size={18} /></View>
           {m.status === 'disputed' ? (
-            <Muted style={{ marginTop: 10 }}>On hold: someone said the score is wrong. It won't change levels.</Muted>
+            <DisputeBlock m={m} now={now} busy={busy === m.id} onAgree={() => act(m, 'agree')} onFix={() => fixScore(m)} />
           ) : (
             <>
               {m.preview && (
@@ -124,10 +179,16 @@ export default function Home() {
               {m.waitingForMe ? (
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
                   <Button title={busy === m.id ? '…' : 'Confirm'} disabled={busy === m.id} style={{ flex: 1 }} onPress={() => act(m, 'confirm')} />
-                  <Button title="Wrong score" kind="secondary" disabled={busy === m.id} style={{ flex: 1 }} onPress={() => act(m, 'dispute')} />
+                  <Button title="Wrong score" kind="secondary" disabled={busy === m.id} style={{ flex: 1 }} onPress={() => fixScore(m)} />
                 </View>
               ) : (
-                <Muted style={{ fontSize: 12, marginTop: 8 }}>Waiting for {m.them.filter((p) => p.id).map((p) => p.short).join(' or ')} to confirm.</Muted>
+                <View style={{ marginTop: 8, gap: 10 }}>
+                  <Muted style={{ fontSize: 12 }}>Waiting for {m.them.filter((p) => p.id).map((p) => p.short).join(' or ')} to confirm.</Muted>
+                  <View style={{ flexDirection: 'row', gap: 20 }}>
+                    {!demo && m.shareCode && <Pressable onPress={() => openWhatsApp(confirmMessage(m, { reminder: true }))} hitSlop={8}><Txt style={{ color: colors.cyan, fontSize: 13 }}>Nudge on WhatsApp</Txt></Pressable>}
+                    {m.canCorrect && <Pressable onPress={() => fixScore(m)} hitSlop={8}><Txt style={{ color: colors.cyan, fontSize: 13 }}>Fix the score</Txt></Pressable>}
+                  </View>
+                </View>
               )}
             </>
           )}
@@ -163,7 +224,7 @@ export default function Home() {
               {[
                 [myRank >= 0 ? `#${myRank + 1}` : '–', crew.month],
                 [String(myRank >= 0 ? crew.ranking[myRank]!.points : waiting?.points ?? 0), 'points'],
-                waiting ? [String(3 - waiting.matches), `more match${3 - waiting.matches === 1 ? '' : 'es'} to be ranked`]
+                waiting ? [String(missing(waiting.matches)), `more match${missing(waiting.matches) === 1 ? '' : 'es'} to be ranked`]
                   : above ? [String(Math.round((above.points - crew.ranking[myRank]!.points) * 10) / 10), `behind ${above.name.split(' ')[0]} (#${myRank})`] : [myRank === 0 ? 'Top' : '–', myRank === 0 ? 'of the crew' : ''],
               ].map(([v, l], i) => (
                 <View key={i} style={{ flex: 1 }}>

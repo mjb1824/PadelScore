@@ -43,13 +43,22 @@ export type MatchView = {
   sets: SetScore[]; // a = your team
   won: boolean;
   byName: string; // who logged it
-  waitingForMe: boolean; // pending, and nobody on my team has confirmed
+  waitingForMe: boolean; // pending, and my confirmation is needed
+  /** Pending, entered by my team and not yet confirmed by the other: we can still fix a typo. */
+  canCorrect?: boolean;
+  /** Pending, but confirmed by both teams or past 24 h: settle-match will count it. */
+  readyToSettle?: boolean;
   autoInHours: number | null;
   levelBefore?: number | null;
   levelAfter?: number | null;
   /** Pending only: my level once confirmed, from the current levels. */
   preview?: { before: number; after: number } | null;
   weight?: number | null;
+  myTeam?: 1 | 2;
+  shareCode?: string;
+  disputedAt?: string | null;
+  /** Disputed only: each team's score, read from my side. */
+  versions?: { mine: SetScore[] | null; theirs: SetScore[] | null; theirName: string } | null;
 };
 
 export type RankRow = { id: string; name: string; initials: string; level: number; points: number; matches: number; move?: number };

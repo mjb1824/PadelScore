@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as live from '@/data/live';
-import { initialsOf } from '@/data/models';
+import { initialsOf, shortName } from '@/data/models';
 import { samplePlayers } from '@/data/sampleViews';
 import { useSession } from '@/lib/session';
 import { colors, fonts, space } from '@/theme/tokens';
@@ -20,8 +20,16 @@ export function PlayerPicker({ visible, exclude, onPick, onClose }: { visible: b
   const [gName, setGName] = useState('');
   const [gPhone, setGPhone] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [recent, setRecent] = useState<live.Pick[]>([]);
 
   useEffect(() => { if (visible) { setQ(''); setGuest(false); setGName(''); setGPhone(''); } }, [visible]);
+  // The 8 people you play with most, as one-tap chips.
+  useEffect(() => {
+    if (!visible) return;
+    if (demo) { setRecent(samplePlayers().slice(0, 8)); return; }
+    live.recentPlayers().then(setRecent).catch(() => setRecent([]));
+  }, [visible, demo]);
+  const chips = recent.filter((p) => !('id' in p) || !exclude.includes(p.id));
   useEffect(() => {
     if (!visible) return;
     let stale = false;
@@ -47,13 +55,30 @@ export function PlayerPicker({ visible, exclude, onPick, onClose }: { visible: b
           <View style={{ marginTop: 16, gap: 10 }}>
             <TextInput value={gName} onChangeText={setGName} placeholder="Name" placeholderTextColor={colors.muted} style={input} autoFocus />
             <TextInput value={gPhone} onChangeText={setGPhone} placeholder="Phone (optional)" placeholderTextColor={colors.muted} keyboardType="phone-pad" style={input} />
-            <Muted style={{ fontSize: 12 }}>The match counts at half weight until they join and claim it. They can't confirm scores.</Muted>
+            <Muted style={{ fontSize: 12 }}>The match counts at half weight unless they join and claim it, from the link you send, before it's confirmed.</Muted>
             <Button title="Add" disabled={gName.trim().length < 2} onPress={() => onPick({ guestName: gName.trim(), guestPhone: gPhone.trim() || undefined })} />
             <Pressable onPress={() => setGuest(false)}><Txt style={{ color: colors.cyan }}>Search the app instead</Txt></Pressable>
           </View>
         ) : (
           <>
             <TextInput value={q} onChangeText={setQ} placeholder="Search by name" placeholderTextColor={colors.muted} autoFocus style={[input, { marginTop: 16 }]} />
+            {q.trim() === '' && chips.length > 0 && (
+              <View style={{ marginTop: 14 }}>
+                <Label>You play with</Label>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                  {chips.map((p) => {
+                    const name = 'id' in p ? p.name : p.guestName;
+                    return (
+                      <Pressable key={'id' in p ? p.id : `g:${name}`} onPress={() => onPick(p)}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4, paddingRight: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.hairline }}>
+                        <Avatar initials={initialsOf(name)} size={26} />
+                        <Txt style={{ fontSize: 13 }}>{shortName(name)}</Txt>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
             <Pressable onPress={() => setGuest(true)} style={{ paddingVertical: 14 }}>
               <Txt style={{ color: colors.cyan }}>+ Add someone who isn't on the app</Txt>
             </Pressable>

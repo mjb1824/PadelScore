@@ -20,7 +20,7 @@ export function LevelChart({ points, width = 350, height = 146 }: { points: Char
         return <Circle key={i} cx={x(i)} cy={y(p.level)} r={last ? 5 : 4} fill={last ? colors.lime : colors.bg} stroke={stroke} strokeWidth={2} />;
       })}
       {points.map((p, i) => p.date ? (
-        <SvgText key={`t${i}`} x={x(i)} y={138} fill={colors.muted} fontSize={10} fontFamily="Inter_400Regular" textAnchor="middle">{`${p.result} · ${p.date}`}</SvgText>
+        <SvgText key={`t${i}`} x={i === points.length - 1 ? width : x(i)} y={138} fill={colors.muted} fontSize={10} fontFamily="Inter_400Regular" textAnchor={i === points.length - 1 ? 'end' : 'middle'}>{`${p.result} · ${p.date}`}</SvgText>
       ) : null)}
     </Svg>
   );

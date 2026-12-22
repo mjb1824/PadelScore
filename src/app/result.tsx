@@ -1,14 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Share, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as live from '@/data/live';
+import { openWhatsApp } from '@/data/links';
 import { MatchView, Person, teamLabel } from '@/data/models';
 import { SAMPLE_ME } from '@/data/sampleViews';
 import { useLoad } from '@/data/useLoad';
+import { setsText } from '@/lib/score';
 import { winChance } from '@/lib/rating';
 import { colors, fonts, space } from '@/theme/tokens';
-import { Button, Card, delta, Muted, Txt } from '@/ui/kit';
+import { Button, Card, delta, Muted, Txt, Waiting } from '@/ui/kit';
+import { goBack } from '@/ui/goBack';
 import { ScoreLines } from '@/ui/ScoreLines';
 
 type Data = { m: MatchView; meId: string; points: { crew: string; points: number; rank: number }[] };
@@ -40,10 +43,10 @@ const teamBefore = (t: [Person, Person]) => {
 export default function Result() {
   const top = useSafeAreaInsets().top;
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { data, error, demo } = useLoad(() => load(id!), sample, [id]);
+  const { data, error, reload, demo } = useLoad(() => load(id!), sample, [id]);
   const [bal, setBal] = useState<string | null>(null);
 
-  if (!data) return <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: top + 40, paddingHorizontal: space.screen }}>{error ? <Txt style={{ color: colors.loss }}>{error}</Txt> : <Muted>Loading…</Muted>}</View>;
+  if (!data) return <Waiting error={error} onRetry={reload} />;
   const { m, meId, points } = data;
   const settled = m.status === 'confirmed' && m.levelAfter != null && m.levelBefore != null;
   const d = settled ? m.levelAfter! - m.levelBefore! : 0;
@@ -55,7 +58,7 @@ export default function Result() {
     setBal(b);
     if (!demo) await live.saveBalance(m.id, answer).catch(() => {});
   };
-  const share = () => Share.share({ message: `${teamLabel(m.us)} ${m.won ? 'beat' : 'lost to'} ${teamLabel(m.them)} ${m.sets.map((s) => `${s.a}-${s.b}`).join(' ')} · Padel Score // IL` }).catch(() => {});
+  const share = () => openWhatsApp(`${teamLabel(m.us)} ${m.won ? 'beat' : 'lost to'} ${teamLabel(m.them)} ${setsText(m.sets)} · Padel Score // IL`);
 
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 16, paddingBottom: 40 }}>
@@ -72,7 +75,7 @@ export default function Result() {
             <Txt style={{ textAlign: 'center', marginTop: 10 }}>
               {m.won ? (themL > usL ? 'You beat a stronger pair' : 'You won') : (themL < usL ? 'You lost to a lower-rated pair' : 'You lost')} ({themL.toFixed(2)} vs your {usL.toFixed(2)}). You had a {Math.round(chance * 100)}% chance.
             </Txt>
-            {m.weight === 0.5 && guest && <Muted style={{ textAlign: 'center', fontSize: 12, marginTop: 4 }}>Half weight because {guest.short} isn't on the app yet. It counts in full when they join and claim the match.</Muted>}
+            {m.weight === 0.5 && guest && <Muted style={{ textAlign: 'center', fontSize: 12, marginTop: 4 }}>Half weight because {guest.short} wasn't on the app. Matches count in full once all four players are.</Muted>}
           </>
         ) : settled ? (
           <Txt style={{ textAlign: 'center', marginTop: 16 }}>Friendly: levels stay the same.</Txt>
@@ -84,7 +87,7 @@ export default function Result() {
         <ScoreLines top={teamLabel(m.us, meId)} bottom={teamLabel(m.them, meId)} sets={m.sets} />
         {points.map((p) => (
           <View key={p.crew} style={{ marginTop: 10 }}>
-            <Txt style={{ fontSize: 13 }}><Txt style={{ color: colors.lime, fontFamily: fonts.bodyBold, fontSize: 13 }}>+{p.points} points</Txt>{p.rank ? ` · #${p.rank} in ${p.crew}` : ` · ${p.crew}`}</Txt>
+            <Txt style={{ fontSize: 13 }}><Txt style={{ color: colors.lime, fontFamily: fonts.bodyBold, fontSize: 13 }}>{p.points > 0 ? '+' : ''}{p.points} points</Txt>{p.rank ? ` · #${p.rank} in ${p.crew}` : ` · ${p.crew}`}</Txt>
             {m.weight === 0.5 && <Muted style={{ fontSize: 12 }}>Half points while a player isn't on the app</Muted>}
           </View>
         ))}
@@ -94,15 +97,15 @@ export default function Result() {
         <Muted style={{ fontSize: 12 }}>Private. Helps catch players at the wrong level.</Muted>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
           {([['Too easy', 'too_easy'], ['Balanced', 'balanced'], ['Too hard', 'too_hard']] as const).map(([b, a]) => (
-            <Pressable key={b} onPress={() => pickBalance(b, a)} style={{ flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: bal === b ? colors.cyan : colors.hairline, backgroundColor: bal === b ? 'rgba(77,243,255,0.12)' : 'transparent' }}>
+            <Pressable key={b} onPress={() => pickBalance(b, a)} style={{ flex: 1, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: bal === b ? colors.cyan : colors.hairline, backgroundColor: bal === b ? colors.cyanTint : 'transparent' }}>
               <Txt style={{ fontSize: 13 }}>{b}</Txt>
             </Pressable>
           ))}
         </View>
       </View>
       <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: space.screen, marginTop: 30 }}>
-        <Button title="Share to WhatsApp" style={{ flex: 1, backgroundColor: colors.whatsapp }} onPress={share} />
-        <Button title="Done" kind="secondary" style={{ flex: 1 }} onPress={() => router.back()} />
+        <Button title="Share to WhatsApp" style={{ flex: 1.4, backgroundColor: colors.whatsapp }} onPress={share} />
+        <Button title="Done" kind="secondary" style={{ flex: 1 }} onPress={goBack} />
       </View>
     </ScrollView>
   );

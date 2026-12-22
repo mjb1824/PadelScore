@@ -30,12 +30,9 @@ export const pending = { id: 'p1', when: 'Yesterday 20:30', by: 'Noa R.', autoIn
 
 export const crew = {
   name: 'Tuesday Night Crew', club: 'Padel Israel TAU', streakWeeks: 6, month: 'December', daysLeft: 13,
-  thisWeek: { when: 'Thu 20:30', club: 'Padel Israel', bookedBy: 'Noa R.', inCount: 3 },
   ranking: [
     { id: 'amit', points: 142, matches: 9, move: 0 }, { id: 'noa', points: 128, matches: 8, move: 0 },
     { id: 'me', points: 123, matches: 7, move: 1 }, { id: 'daniel', points: 121, matches: 9, move: -1 },
     { id: 'tal', points: 96, matches: 6, move: 0 }, { id: 'yoni', points: 88, matches: 7, move: 0 }, { id: 'shira', points: 54, matches: 4, move: 0 },
   ],
 };
-
-export const teamNames = (ids: [string, string]) => ids.map((i) => (i === 'me' ? 'You' : players[i].name.split(' ')[0] + (players[i].name.includes(' ') ? ' ' + players[i].name.split(' ')[1][0] + '.' : ''))).join(' & ');

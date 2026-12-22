@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { levelName, startingLevel } from '@/lib/levels';
-import { useSession } from '@/lib/session';
+import { takeNextPath, useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Button, Display, Label, Muted, Txt } from '@/ui/kit';
@@ -18,7 +18,7 @@ function Choice({ options, value, onPick }: { options: string[]; value: number |
   return (
     <View style={{ gap: 8, marginTop: 10 }}>
       {options.map((o, i) => (
-        <Pressable key={o} onPress={() => onPick(i)} style={{ padding: 14, borderRadius: 12, backgroundColor: value === i ? 'rgba(212,255,58,0.10)' : colors.surface, borderWidth: 1, borderColor: value === i ? colors.lime : 'transparent' }}>
+        <Pressable key={o} onPress={() => onPick(i)} style={{ padding: 14, borderRadius: 12, backgroundColor: value === i ? colors.limeTint : colors.surface, borderWidth: 1, borderColor: value === i ? colors.lime : 'transparent' }}>
           <Txt>{o}</Txt>
         </Pressable>
       ))}
@@ -34,17 +34,22 @@ export default function Onboarding() {
   const [side, setSide] = useState<number | null>(null);
   const [ans, setAns] = useState<(number | null)[]>([null, null, null]);
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const done = name.trim().length > 1 && hand !== null && side !== null && ans.every((a) => a !== null);
   const level = done ? startingLevel(ans[0]!, ans[1]!, ans[2]!) : null;
 
   const save = async () => {
-    if (!session || level === null) return;
+    if (!session || level === null || busy) return;
+    setBusy(true); setErr(null);
     const { error } = await supabase.from('players').insert({
       id: session.user.id, display_name: name.trim(), level, rd: 1.0,
       hand: hand === 0 ? 'right' : 'left', side: ['right', 'left', 'both'][side!],
     });
-    if (error) return setErr(error.message);
-    await refreshProfile(); router.replace('/');
+    // 23505: the profile was already saved, e.g. the answer got lost on a bad connection.
+    if (error && error.code !== '23505') { setBusy(false); return setErr(error.message); }
+    await refreshProfile();
+    // Came from a confirm link: go back to it to confirm or claim the match.
+    router.replace(((await takeNextPath()) ?? '/') as never);
   };
 
   return (
@@ -72,7 +77,7 @@ export default function Onboarding() {
         </View>
       )}
       {err && <Txt style={{ color: colors.loss, marginTop: 12 }}>{err}</Txt>}
-      <Button title="Start playing" disabled={!done} onPress={save} style={{ marginTop: 24, height: 52 }} />
+      <Button title={busy ? '…' : 'Start playing'} disabled={!done || busy} onPress={save} style={{ marginTop: 24, height: 52 }} />
     </ScrollView>
   );
 }
