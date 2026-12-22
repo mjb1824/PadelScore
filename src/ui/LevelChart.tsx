@@ -7,8 +7,10 @@ export type ChartPoint = { level: number; result?: 'W' | 'L'; date?: string };
 export function LevelChart({ points, width = 350, height = 146 }: { points: ChartPoint[]; width?: number; height?: number }) {
   const lv = points.map((p) => p.level);
   const min = Math.min(...lv) - 0.03, max = Math.max(...lv) + 0.03;
-  const step = (width - 28) / (points.length - 1);
-  const x = (i: number) => 14 + i * step;
+  // More room on the right, so the last date fits centred under its point like the others.
+  const left = 8, right = 26;
+  const step = (width - left - right) / (points.length - 1);
+  const x = (i: number) => left + i * step;
   const y = (l: number) => 110 - ((l - min) / (max - min)) * 90;
   return (
     <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
@@ -20,7 +22,7 @@ export function LevelChart({ points, width = 350, height = 146 }: { points: Char
         return <Circle key={i} cx={x(i)} cy={y(p.level)} r={last ? 5 : 4} fill={last ? colors.lime : colors.bg} stroke={stroke} strokeWidth={2} />;
       })}
       {points.map((p, i) => p.date ? (
-        <SvgText key={`t${i}`} x={i === points.length - 1 ? width : x(i)} y={138} fill={colors.muted} fontSize={10} fontFamily="Inter_400Regular" textAnchor={i === points.length - 1 ? 'end' : 'middle'}>{`${p.result} · ${p.date}`}</SvgText>
+        <SvgText key={`t${i}`} x={x(i)} y={138} fill={colors.muted} fontSize={10} fontFamily="Inter_400Regular" textAnchor="middle">{`${p.result} ${p.date}`}</SvgText>
       ) : null)}
     </Svg>
   );
