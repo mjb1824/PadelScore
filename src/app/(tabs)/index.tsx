@@ -12,7 +12,7 @@ import { SetScore, setsText } from '@/lib/score';
 import { setHomeDot } from '@/lib/session';
 import { MIN_MATCHES_TO_RANK } from '@/lib/points';
 import { LEVELS, levelName, reliability } from '@/lib/levels';
-import { colors, fonts, space } from '@/theme/tokens';
+import { colors, fonts, space, tabBar } from '@/theme/tokens';
 import { Avatar, Button, Card, delta, Hairline, Label, Logo, Muted, SectionTitle, Txt, Waiting } from '@/ui/kit';
 import { LevelChart } from '@/ui/LevelChart';
 import { ScoreLines } from '@/ui/ScoreLines';
@@ -112,7 +112,7 @@ export default function Home() {
   const now = new Date();
 
   return (
-    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: 40 }}>
+    <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: tabBar.scrollEnd }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.screen }}>
         <Logo size={22} />
         {demo && <Label color={colors.cyan}>Sample data</Label>}

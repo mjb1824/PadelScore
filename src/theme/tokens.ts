@@ -17,6 +17,7 @@ export const colors = {
   limeTint: 'rgba(212,255,58,0.08)', // your row, a picked answer
   limeOutline: 'rgba(212,255,58,0.45)',
   cyanTint: 'rgba(77,243,255,0.08)',
+  shadow: 'rgba(0,0,0,0.55)', // under the floating + button
   lossTint: 'rgba(255,159,90,0.10)',
 } as const;
 
@@ -29,3 +30,6 @@ export const fonts = {
 
 export const radius = { card: 16, button: 12, pill: 999 } as const;
 export const space = { screen: 20 } as const;
+const fab = { height: 84, fabSize: 56, fabGap: 14 };
+/** Bottom tabs and the floating + above them. `scrollEnd` lets the last row scroll clear of the +. */
+export const tabBar = { ...fab, scrollEnd: fab.fabSize + fab.fabGap + 24 } as const;
