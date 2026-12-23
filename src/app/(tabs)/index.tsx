@@ -1,11 +1,12 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as live from '@/data/live';
 import { MatchView, teamLabel } from '@/data/models';
 import { SAMPLE_ME, sampleChart, sampleCrews, sampleMatches, sampleProfile } from '@/data/sampleViews';
 import { confirmMessage, openWhatsApp } from '@/data/links';
+import { markSeen, nextReveal } from '@/data/seenResults';
 import { useLoad } from '@/data/useLoad';
 import { disputeStage } from '@/lib/dispute';
 import { SetScore, setsText } from '@/lib/score';
@@ -64,7 +65,7 @@ function DisputeBlock({ m, now, busy, onAgree, onFix }: { m: MatchView; now: Dat
 
 async function loadHome() {
   const id = await live.myId();
-  const all = () => Promise.all([live.loadProfile(id), live.loadChart(id), live.loadMyMatches(5), live.loadCrews()]);
+  const all = () => Promise.all([live.loadProfile(id), live.loadChart(id), live.loadMyMatches(50), live.loadCrews()]);
   let loaded = await all();
   // A match that's confirmed or past its 24 h gets counted here, then the new levels are read. Usually there's none.
   if (loaded[2].pending.some((m) => m.readyToSettle)) { await live.settleMine(); loaded = await all(); }
@@ -74,9 +75,10 @@ async function loadHome() {
   setHomeDot(matches.pending.filter(forMe).length);
   // What needs me first, then what waits for others.
   const pending = [...matches.pending.filter(forMe), ...matches.pending.filter((m) => !forMe(m))];
-  return { me, chart, pending, recent: matches.recent, crews };
+  const reveal = await nextReveal(id, matches.recent);
+  return { me, chart, pending, recent: matches.recent.slice(0, 5), crews, reveal };
 }
-const sampleHome = () => ({ me: sampleProfile(SAMPLE_ME), chart: sampleChart(), ...sampleMatches(), crews: sampleCrews() });
+const sampleHome = () => ({ me: sampleProfile(SAMPLE_ME), chart: sampleChart(), ...sampleMatches(), crews: sampleCrews(), reveal: null });
 
 export default function Home() {
   const top = useSafeAreaInsets().top;
@@ -84,7 +86,20 @@ export default function Home() {
   const [busy, setBusy] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
 
-  if (!data) return <Waiting error={error} onRetry={reload} />;
+  // A match was confirmed since the last visit: open its result first, so the new level is seen there and not here.
+  const [opened, setOpened] = useState<string | null>(null);
+  const reveal = data?.reveal ?? null;
+  const myId = data?.me.id;
+  useFocusEffect(useCallback(() => {
+    if (!reveal?.confirmedAt || !myId || opened === reveal.id) return;
+    // Already seen when I confirmed it myself: that opened the result.
+    markSeen(myId, reveal.confirmedAt).then((isNew) => {
+      setOpened(reveal.id);
+      if (isNew) router.push({ pathname: '/result', params: { id: reveal.id } });
+    });
+  }, [reveal, myId, opened]));
+
+  if (!data || (reveal && opened !== reveal.id)) return <Waiting error={error} onRetry={reload} />;
   const { me, chart, pending, recent, crews } = data;
   const meId = demo ? SAMPLE_ME : me.id;
   const last = recent[0];
@@ -171,11 +186,7 @@ export default function Home() {
             <DisputeBlock m={m} now={now} busy={busy === m.id} onAgree={() => act(m, 'agree')} onFix={() => fixScore(m)} />
           ) : (
             <>
-              {m.preview && (
-                <Muted style={{ marginTop: 10 }}>
-                  {m.kind === 'friendly' ? 'Friendly: levels stay the same.' : <>If confirmed: {m.preview.before.toFixed(2)} → {m.preview.after.toFixed(2)} <Txt style={{ color: m.preview.after >= m.preview.before ? colors.lime : colors.loss, fontSize: 13 }}>{delta(m.preview.after - m.preview.before)}</Txt></>}
-                </Muted>
-              )}
+              {m.kind === 'friendly' && <Muted style={{ marginTop: 10 }}>Friendly: levels stay the same.</Muted>}
               {m.waitingForMe ? (
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
                   <Button title={busy === m.id ? '…' : 'Confirm'} disabled={busy === m.id} style={{ flex: 1 }} onPress={() => act(m, 'confirm')} />

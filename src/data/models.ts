@@ -51,8 +51,7 @@ export type MatchView = {
   autoInHours: number | null;
   levelBefore?: number | null;
   levelAfter?: number | null;
-  /** Pending only: my level once confirmed, from the current levels. */
-  preview?: { before: number; after: number } | null;
+  confirmedAt?: string | null;
   weight?: number | null;
   myTeam?: 1 | 2;
   shareCode?: string;

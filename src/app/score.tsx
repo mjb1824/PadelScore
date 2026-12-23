@@ -7,11 +7,11 @@ import { confirmMessage, openWhatsApp } from '@/data/links';
 import { initialsOf, MatchView, Person, shortName, teamLabel } from '@/data/models';
 import { players as samplePlayers } from '@/data/sample';
 import { useSession } from '@/lib/session';
-import { settleMatch, SlotNo, teamsOk } from '@/lib/settle';
+import { SlotNo, teamsOk } from '@/lib/settle';
 import { entryDays, playedOn, swapPartners } from '@/lib/match';
 import { checkMatch, checkSet, SetScore, setsText, typeDigit } from '@/lib/score';
 import { colors, fonts, space } from '@/theme/tokens';
-import { Avatar, Button, delta, Display, Hairline, Label, Muted, Txt } from '@/ui/kit';
+import { Avatar, Button, Display, Hairline, Label, Muted, Txt } from '@/ui/kit';
 import { goBack } from '@/ui/goBack';
 import { ScoreLines } from '@/ui/ScoreLines';
 import { PlayerPicker } from '@/ui/PlayerPicker';
@@ -97,11 +97,6 @@ export default function EnterScore() {
   const full = slots.every(Boolean);
   const picked = slots.map((p, i) => ({ slot: (i + 1) as SlotNo, playerId: p && 'id' in p ? p.id : null }));
   const teamsValid = full && teamsOk(picked);
-  const settled = match.ok && full ? settleMatch({
-    playedAt: new Date().toISOString(), createdAt: new Date().toISOString(), kind: friendly ? 'friendly' : 'competitive', sets: used,
-    slots: slots.map((p, i) => ({ slot: (i + 1) as SlotNo, playerId: p && 'id' in p ? p.id : null, level: p && 'id' in p ? p.level : 0, rd: p && 'id' in p ? p.rd : 1, confirmed: i === 0 })),
-  }) : null;
-  const preview = settled && settled.ok ? { me: settled.players[0]!, chance: settled.expectedTeam1, weight: settled.weight } : null;
   const opponents = slots.slice(2).filter((p): p is live.Pick => !!p && 'id' in p).map((p) => nameOf(p).split(' ')[0]);
   const ready = match.ok && teamsValid;
   // The Send button sits below the fold on most phones: bring it above the keypad once the score is complete.
@@ -301,8 +296,7 @@ export default function EnterScore() {
             <Display style={{ color: match.winner === 'a' ? colors.lime : colors.cyan }}>{match.winner === 'a' ? 'You won' : 'You lost'} {`${match.setsA}–${match.setsB}`}</Display>
             <Muted style={{ marginTop: 4 }}>
               {friendly ? 'Friendly: levels stay the same.'
-                : !preview ? 'Add all four players to see your level change.'
-                : `Your level once confirmed: ${preview.me.levelBefore.toFixed(2)} → ${preview.me.levelAfter.toFixed(2)} (${delta(preview.me.levelAfter - preview.me.levelBefore)}). Your chance was ${Math.round(preview.chance * 100)}%.${preview.weight === 0.5 ? ' Half weight with a player not on the app.' : ''}`}
+                : `Your new level is revealed once the match is confirmed.${slots.some((p) => p && !('id' in p)) ? ' Half weight with a player not on the app.' : ''}`}
             </Muted>
           </View>
         )}

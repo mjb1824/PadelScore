@@ -75,9 +75,9 @@ describe('crew ranking', () => {
     const r = crewRanking([...pts('a', 10, 0, 0), ...pts('b', 9, 0, 0), ...pts('c', 5, 3, 1, 0)], ['a', 'b', 'c']);
     expect(r.ranked.map((x) => [x.playerId, x.score])).toEqual([['a', 13], ['c', 13], ['b', 12]]);
   });
-  it('needs 3 matches in the month to be ranked; the rest wait, most matches first', () => {
-    const r = crewRanking([...pts('a', 25, 25), ...pts('b', 2, 0, 0), ...pts('c', 30)], ['a', 'b', 'c', 'd']);
+  it('needs 2 matches in the month to be ranked; the rest wait, most matches first', () => {
+    const r = crewRanking([...pts('a', 25), ...pts('b', 2, 0), ...pts('c', 30)], ['a', 'b', 'c', 'd']);
     expect(r.ranked.map((x) => x.playerId)).toEqual(['b']);
-    expect(r.notYet.map((x) => [x.playerId, x.matches])).toEqual([['a', 2], ['c', 1], ['d', 0]]);
+    expect(r.notYet.map((x) => [x.playerId, x.matches])).toEqual([['c', 1], ['a', 1], ['d', 0]]);
   });
 });

@@ -1,7 +1,7 @@
 // Reads and writes against Supabase. Shapes come back as the screen models in ./models.
 import { crewRanking } from '@/lib/points';
 import { Duplicate, findDuplicate, recentPlayers as recentPlayersOf } from '@/lib/match';
-import { hoursToAuto, needsConfirmFrom, settleMatch, SettleSlot, settleState, SlotNo } from '@/lib/settle';
+import { hoursToAuto, needsConfirmFrom, SettleSlot, settleState, SlotNo } from '@/lib/settle';
 import { SetScore } from '@/lib/score';
 import { supabase } from '@/lib/supabase';
 import { ChartPoint, CrewView, dateLabel, initialsOf, MatchView, monthInfo, Person, Profile, RankRow, shortName } from './models';
@@ -9,13 +9,13 @@ import { ChartPoint, CrewView, dateLabel, initialsOf, MatchView, monthInfo, Pers
 type PlayerRow = { id: string; display_name: string; level: number; rd: number; matches_count: number; hand: 'right' | 'left' | null; side: 'right' | 'left' | 'both' | null; created_at: string };
 type MPRow = { slot: number; player_id: string | null; guest_name: string | null; confirmed: boolean | null; level_before: number | null; level_after: number | null; players: { display_name: string; level: number; rd: number } | null };
 type MatchRow = {
-  id: string; played_at: string; created_at: string; club: string | null; kind: 'competitive' | 'friendly'; status: MatchView['status'];
+  id: string; played_at: string; created_at: string; confirmed_at: string | null; club: string | null; kind: 'competitive' | 'friendly'; status: MatchView['status'];
   created_by: string; winner_team: number | null; weight: number | null; share_code: string; disputed_at: string | null;
   match_players: MPRow[];
   match_versions: { team: number; sets: { a: number; b: number; stb: boolean }[] }[] | null;
   match_sets: { set_no: number; games_team1: number; games_team2: number; is_super_tiebreak: boolean }[];
 };
-const MATCH = 'id, played_at, created_at, club, kind, status, created_by, winner_team, weight, share_code, disputed_at, match_versions(team, sets), match_players(slot, player_id, guest_name, confirmed, level_before, level_after, players(display_name, level, rd)), match_sets(set_no, games_team1, games_team2, is_super_tiebreak)';
+const MATCH = 'id, played_at, created_at, confirmed_at, club, kind, status, created_by, winner_team, weight, share_code, disputed_at, match_versions(team, sets), match_players(slot, player_id, guest_name, confirmed, level_before, level_after, players(display_name, level, rd)), match_sets(set_no, games_team1, games_team2, is_super_tiebreak)';
 
 const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message); };
 
@@ -48,11 +48,6 @@ function toView(m: MatchRow, me: string, now = new Date()): MatchView {
   };
   const pending = m.status === 'pending';
 
-  let preview: MatchView['preview'] = null;
-  if (pending && mine) {
-    const r = settleMatch(input);
-    if (r.ok) { const p = r.players.find((x) => x.playerId === me)!; preview = { before: p.levelBefore, after: p.levelAfter }; }
-  }
   const mySide = (v: { a: number; b: number; stb: boolean }[]): SetScore[] =>
     v.map((s) => ({ a: myTeam === 1 ? s.a : s.b, b: myTeam === 1 ? s.b : s.a, superTiebreak: s.stb }));
   const vMine = m.match_versions?.find((v) => v.team === myTeam), vTheirs = m.match_versions?.find((v) => v.team !== myTeam);
@@ -68,7 +63,7 @@ function toView(m: MatchRow, me: string, now = new Date()): MatchView {
     autoInHours: pending ? hoursToAuto(input, now) : null,
     levelBefore: mine?.level_before != null ? Number(mine.level_before) : null,
     levelAfter: mine?.level_after != null ? Number(mine.level_after) : null,
-    preview, weight: m.weight,
+    confirmedAt: m.confirmed_at, weight: m.weight,
     myTeam: myTeam as 1 | 2, shareCode: m.share_code, disputedAt: m.disputed_at,
     versions: m.status === 'disputed' ? {
       mine: vMine ? mySide(vMine.sets) : null,

@@ -1,5 +1,5 @@
 // What happens when a match is validated: who must confirm, the level changes and the crew ranking points.
-// Pure functions only. The settle-match server function and the screens' previews both call these.
+// Pure functions only. The settle-match server function calls these.
 import { lossPoints, matchPoints, winPoints } from './points.ts';
 import { rateMatch, teamLevel, winChance } from './rating.ts';
 import { checkMatch, type SetScore } from './score.ts';
@@ -125,7 +125,7 @@ export function settleMatch(m: SettleInput): Settled {
 
 /**
  * Crews whose ranking the match counts for: at least 3 of the 4 players are members. A friendly counts for none,
- * so it earns no attendance point and doesn't help anyone reach the 3 matches needed to be ranked.
+ * so it earns no attendance point and doesn't help anyone reach the matches needed to be ranked.
  */
 export function crewsForMatch(playerIds: (string | null)[], members: Record<string, string[]>, kind: SettleInput['kind']): string[] {
   if (kind === 'friendly') return [];
