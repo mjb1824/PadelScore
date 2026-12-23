@@ -36,7 +36,8 @@
     "web": "expo start --web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "bundle:settle": "deno bundle --external 'npm:*' -o dist/settle-match.js supabase/functions/settle-match/index.ts"
+    "bundle:settle": "deno bundle --external 'npm:*' -o dist/settle-match.js supabase/functions/settle-match/index.ts",
+    "bundle:welcome": "deno bundle --external 'npm:*' -o dist/welcome-email.js supabase/functions/welcome-email/index.ts"
   },
   "private": true
 }
