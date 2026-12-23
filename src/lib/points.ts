@@ -21,12 +21,12 @@ export function rankingScore(matchPointsThisMonth: number[]): number {
   return Math.round((sum + Math.min(PLAY_BONUS_MAX, matchPointsThisMonth.length)) * 10) / 10;
 }
 
-/** Matches a player needs in the month to appear in the crew ranking (Marco, 19 Dec). */
-export const MIN_MATCHES_TO_RANK = 3;
+/** Matches a player needs in the month to appear in the crew ranking (Marco, 23 Dec: 2, down from 3). */
+export const MIN_MATCHES_TO_RANK = 2;
 
 export type RankingRow = { playerId: string; score: number; matches: number };
 /**
- * A crew's monthly ranking from its ranking_points rows: players with at least 3 matches this month,
+ * A crew's monthly ranking from its ranking_points rows: players with at least MIN_MATCHES_TO_RANK matches this month,
  * highest score first, ties to fewer matches played. Everyone else is listed in notYet, most matches first.
  */
 export function crewRanking(rows: { playerId: string; points: number }[], members: string[] = []): { ranked: RankingRow[]; notYet: RankingRow[] } {

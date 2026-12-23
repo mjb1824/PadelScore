@@ -25,7 +25,7 @@ export const sampleMatches = (): { pending: MatchView[]; recent: MatchView[] } =
   pending: [{
     id: pending.id, playedAt: '', dateLabel: pending.when, club: 'Padel Israel TAU', kind: 'competitive', status: 'pending',
     us: [person(pending.us[0]), person(pending.us[1])], them: [person(pending.them[0]), person(pending.them[1])], sets: pending.sets,
-    won: false, byName: pending.by, waitingForMe: true, autoInHours: 18, preview: { before: 4.12, after: 4.07 },
+    won: false, byName: pending.by, waitingForMe: true, autoInHours: 18,
   }],
   recent: recent.map((m) => ({
     id: m.id, playedAt: '', dateLabel: m.date, club: m.club, kind: 'competitive', status: 'confirmed',
