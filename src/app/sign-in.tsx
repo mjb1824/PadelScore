@@ -9,6 +9,12 @@ import { supabase } from '@/lib/supabase';
 import { colors, fonts, space } from '@/theme/tokens';
 import { Button, Logo, Muted, Txt } from '@/ui/kit';
 
+/** Asks the server for the welcome email. It sends once per new account. Quiet if the server function is missing. */
+async function sendWelcomeEmail() {
+  const { error } = await supabase.functions.invoke('welcome-email', { body: {} });
+  if (error) console.warn('welcome-email:', error.message);
+}
+
 // v1 sign-in: email + password ("Confirm email" is off in Supabase). Password reset sends an email, which needs custom SMTP in Supabase.
 // Later: email code once a sender is set up, then WhatsApp verification.
 export default function SignIn() {
@@ -41,6 +47,8 @@ export default function SignIn() {
     const { error } = mode === 'up' ? await supabase.auth.signUp(creds) : await supabase.auth.signInWithPassword(creds);
     setBusy(false);
     if (error) return setErr(error.message);
+    // Not awaited: a slow or failed welcome email must never hold up a new player.
+    if (mode === 'up') sendWelcomeEmail();
     if (mode === 'in') router.replace(((await takeNextPath()) ?? '/') as never);
     else router.replace('/');
   };
